@@ -1,3 +1,10 @@
+debmutate (0.83) UNRELEASED; urgency=medium
+
+  * Exclude tests directory from installed package, fixing FTBFS with
+    dh_python3. Closes: #1155242
+
+ -- Jelmer Vernooĳ <jelmer@debian.org>  Thu, 26 Nov 2026 00:00:00 +0000
+
 debmutate (0.82) unstable; urgency=medium
 
   * Add support for watch format v5.
