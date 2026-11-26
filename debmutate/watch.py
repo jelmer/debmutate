@@ -219,9 +219,12 @@ class WatchFile:
         for entry in self.entries:
             if entry.options:
                 f.write(serialize_options(entry.options) + " ")
-            f.write(entry.url)
-            if entry.matching_pattern:
-                f.write(" " + entry.matching_pattern)
+            if entry.matching_pattern and entry._pattern_embedded_in_url:
+                f.write(entry.url.rstrip("/") + "/" + entry.matching_pattern)
+            else:
+                f.write(entry.url)
+                if entry.matching_pattern:
+                    f.write(" " + entry.matching_pattern)
             if entry.version:
                 f.write(" " + entry.version)
             if entry.script:
@@ -418,6 +421,12 @@ class Watch:
         if opts is None:
             opts = []
         self.options = opts
+        # True if the matching pattern was embedded in the URL in the
+        # parsed input (e.g. "https://.../pkg-(\d+).tar.gz"). Some
+        # upstreams (notably the pypi redirector) only resolve when the
+        # URL and pattern are kept joined by '/' rather than separated
+        # by whitespace, so dump() preserves the original shape.
+        self._pattern_embedded_in_url = False
 
     def uversionmangle(self, version: str) -> str:
         try:
@@ -972,12 +981,16 @@ def _parse_watch_file_legacy(f: Iterable[str]) -> Optional[WatchFile]:
                 url = line
                 line = ""
             m = pcre2.findall(r"/([^/]*\([^/]*\)[^/]*)$", url)
+            pattern_embedded_in_url = False
             if m:
                 parts = [m[0]] + line.split(maxsplit=1)
                 url = url[: -len(m[0]) - 1].strip()
+                pattern_embedded_in_url = True
             else:
                 parts = line.split(maxsplit=2)
-            entries.append(Watch(url, *parts, opts=opts))  # type: ignore
+            entry = Watch(url, *parts, opts=opts)  # type: ignore
+            entry._pattern_embedded_in_url = pattern_embedded_in_url
+            entries.append(entry)
     return WatchFile(entries=entries, options=persistent_options, version=version)
 
 

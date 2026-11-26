@@ -253,6 +253,25 @@ https://pypi.debian.net/case/case-(.+).tar.gz debian
             wf.entries,
         )
 
+    def test_pattern_included_roundtrip(self):
+        # When the matching pattern is part of the URL (joined by '/')
+        # on input, it should be re-emitted that way on dump. Some
+        # upstreams (notably pypi) only resolve the joined form.
+        src = "version=4\nhttps://pypi.debian.net/zeep/zeep-(.+)\\.tar\\.gz\n"
+        wf = parse_watch_file(StringIO(src))
+        assert wf is not None
+        out = StringIO()
+        wf.dump(out)
+        self.assertEqual(src, out.getvalue())
+
+    def test_pattern_separated_roundtrip(self):
+        src = "version=4\nhttps://pypi.debian.net/zeep zeep-(.+)\\.tar\\.gz\n"
+        wf = parse_watch_file(StringIO(src))
+        assert wf is not None
+        out = StringIO()
+        wf.dump(out)
+        self.assertEqual(src, out.getvalue())
+
     def test_parse_weird_quotes(self):
         wf = parse_watch_file(
             StringIO(
