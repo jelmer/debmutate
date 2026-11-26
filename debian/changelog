@@ -1,4 +1,4 @@
-debmutate (0.83) UNRELEASED; urgency=medium
+debmutate (0.83) unstable; urgency=medium
 
   * Exclude tests directory from installed package, fixing FTBFS with
     dh_python3. Closes: #1155242
