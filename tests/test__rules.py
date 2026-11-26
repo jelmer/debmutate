@@ -64,6 +64,24 @@ all: %: test
             [Rule(b"all", commands=[b"test"], prereq_targets=[b"%:", b"test"])],
         )
 
+    def test_multi_target_rule(self):
+        mf = Makefile.from_bytes(
+            b"""\
+foo bar: baz
+\tdo-stuff
+"""
+        )
+        self.assertEqual(1, len(mf.contents))
+        rule = mf.contents[0]
+        assert isinstance(rule, Rule)
+        self.assertEqual([b"foo", b"bar"], rule.targets)
+        self.assertTrue(rule.has_target(b"foo"))
+        self.assertTrue(rule.has_target(b"bar"))
+        self.assertFalse(rule.has_target(b"baz"))
+        self.assertTrue(rule.rename_target(b"foo", b"newfoo"))
+        self.assertEqual([b"newfoo", b"bar"], rule.targets)
+        self.assertFalse(rule.rename_target(b"missing", b"x"))
+
     def test_rule_with_comment(self):
         mf = Makefile.from_bytes(
             b"""\

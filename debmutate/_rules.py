@@ -73,7 +73,8 @@ class Rule:
     ) -> "Rule":
         self = cls(precomment=precomment)
         self.lines = [firstline]
-        # TODO(jelmer): What if there are multiple targets?
+        # Multiple targets stay joined in self.target; targets/has_target
+        # split them on whitespace when needed.
         self.target, self._component_str = firstline.split(b":", 1)
         self.components = self._component_str.split()
         return self
@@ -96,13 +97,16 @@ class Rule:
             )
 
     def rename_target(self, oldname: bytes, newname: bytes) -> bool:
-        # TODO(jelmer): Handle multiple targets
-        if self.target == oldname:
-            self.target = newname
-            firstline = b":".join([self.target, self._component_str])
-            self.lines = [firstline] + self.lines[1:]
-            return True
-        return False
+        if self.target is None:
+            return False
+        targets = self.target.split(b" ")
+        if oldname not in targets:
+            return False
+        targets = [newname if t == oldname else t for t in targets]
+        self.target = b" ".join(targets)
+        firstline = b":".join([self.target, self._component_str])
+        self.lines = [firstline] + self.lines[1:]
+        return True
 
     def commands(self) -> List[bytes]:
         return [line[1:] for line in self.lines if line.startswith(b"\t")]
