@@ -154,6 +154,8 @@ class ChangelogEditor(Editor[Changelog, str]):
         maintainer: Optional[Tuple[str, str]] = None,
         timestamp: Optional[datetime] = None,
         urgency: str = "low",
+        *,
+        consolidate: bool = False,
     ) -> None:
         return changelog_add_entry(
             self.changelog,
@@ -161,6 +163,7 @@ class ChangelogEditor(Editor[Changelog, str]):
             maintainer=maintainer,
             timestamp=timestamp,
             urgency=urgency,
+            consolidate=consolidate,
         )
 
 
@@ -391,6 +394,8 @@ def changelog_add_entry(
     maintainer: Optional[Tuple[str, str]] = None,
     timestamp: Optional[datetime] = None,
     urgency: str = "low",
+    *,
+    consolidate: bool = False,
 ) -> None:
     """Add an entry to a changelog.
 
@@ -443,10 +448,72 @@ def changelog_add_entry(
             distributions="UNRELEASED",
             changes=[""],
         )
-    changeblock_add_line(cl[0], summary)
+    changeblock_add_line(cl[0], summary, consolidate=consolidate)
 
 
-def changeblock_add_line(block: ChangeBlock, lines: List[str]) -> None:
+def _find_matching_toplevel_entry(
+    changes: List[str], summary_line: str
+) -> Optional[Tuple[int, int]]:
+    """Locate an existing top-level ('* ') entry matching summary_line.
+
+    Returns a (start, end) index pair spanning the entry (including its
+    sub-items), or None if no match is found. The end index is exclusive
+    and excludes trailing blank separator lines.
+    """
+    wrapped = TextWrapper(INITIAL_INDENT).wrap(summary_line)
+    i = 0
+    while i < len(changes):
+        line = changes[i]
+        if line.startswith(INITIAL_INDENT):
+            start = i
+            entry = [line]
+            j = i + 1
+            while j < len(changes):
+                nxt = changes[j]
+                if nxt.startswith(INITIAL_INDENT) or not nxt.strip():
+                    break
+                entry.append(nxt)
+                j += 1
+            if entry[: len(wrapped)] == wrapped:
+                return start, j
+            i = j
+        else:
+            i += 1
+    return None
+
+
+def changeblock_add_line(
+    block: ChangeBlock,
+    lines: List[str],
+    *,
+    consolidate: bool = False,
+) -> None:
+    """Add an entry to a change block.
+
+    Args:
+      block: block to extend
+      lines: entry to add. ``lines[0]`` is the top-level summary and
+        subsequent lines are sub-items (optionally already prefixed with
+        '+ ', '- ', or '* ').
+      consolidate: if True and the block already contains a top-level
+        entry with the same summary, append the sub-items under that
+        entry rather than adding a duplicate top-level entry.
+    """
+    if consolidate and len(lines) > 1:
+        match = _find_matching_toplevel_entry(block._changes, lines[0])
+        if match is not None:
+            _, end = match
+            sub_lines = []
+            for line in lines[1:]:
+                prefix = len(INITIAL_INDENT) * " "
+                m = re.match(r"^[  ]*[\+\-\*] ", line)
+                if m:
+                    prefix += m.group(0)
+                    line = line[len(m.group(0)) :]
+                sub_lines.extend(TextWrapper(prefix).wrap(line))
+            for i, line in enumerate(sub_lines):
+                block._changes.insert(end + i, line)
+            return
     wrapper = TextWrapper(INITIAL_INDENT)
     block._changes.extend(wrapper.wrap(lines[0]))
     for line in lines[1:]:
