@@ -2,10 +2,11 @@ debmutate (0.84) UNRELEASED; urgency=medium
 
   * _rules: Make rename_target handle make rules with multiple targets
     on a single line. Closes: #945921
-  * changelog: Add opt-in consolidate parameter to changeblock_add_line
-    and changelog_add_entry so a repeated summary line appends its
-    sub-items under the existing entry instead of duplicating it.
+  * changelog: Support consolidating lines when adding entries.
     Closes: #995004
+  * watch: Preserve the URL/pattern join style when round-tripping a
+    legacy watch file, since the pypi redirector (and similar) only
+    resolve when URL and pattern are joined by '/'. Closes: #1019568
 
  -- Jelmer Vernooĳ <jelmer@debian.org>  Thu, 26 Nov 2026 00:00:00 +0000
 
