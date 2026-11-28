@@ -224,6 +224,57 @@ lintian-brush (0.28) unstable; urgency=medium
             )
 
 
+class ChangeblockConsolidateTests(TestCase):
+    def _block(self, text):
+        from debian.changelog import Changelog
+
+        return Changelog(text)[0]
+
+    def test_consolidate_merges_sub_items(self):
+        from debmutate.changelog import changeblock_add_line
+
+        block = self._block(
+            "foo (1.0-1) UNRELEASED; urgency=low\n"
+            "\n"
+            "  * Remove constraints unnecessary since buster:\n"
+            "    + Build-Conflicts: Drop constraint on ant.\n"
+            "\n"
+            " -- Me <me@debian.org>  Thu, 26 Nov 2026 00:00:00 +0000\n"
+        )
+        changeblock_add_line(
+            block,
+            [
+                "Remove constraints unnecessary since buster:",
+                "+ Build-Conflicts: Drop constraint on blah.",
+            ],
+            consolidate=True,
+        )
+        self.assertEqual(
+            block._changes,
+            [
+                "",
+                "  * Remove constraints unnecessary since buster:",
+                "    + Build-Conflicts: Drop constraint on ant.",
+                "    + Build-Conflicts: Drop constraint on blah.",
+                "",
+            ],
+        )
+
+    def test_consolidate_no_match_falls_back(self):
+        from debmutate.changelog import changeblock_add_line
+
+        block = self._block(
+            "foo (1.0-1) UNRELEASED; urgency=low\n"
+            "\n"
+            "  * Remove constraints unnecessary since buster:\n"
+            "    + Build-Conflicts: Drop constraint on ant.\n"
+            "\n"
+            " -- Me <me@debian.org>  Thu, 26 Nov 2026 00:00:00 +0000\n"
+        )
+        changeblock_add_line(block, ["Something unrelated."], consolidate=True)
+        self.assertIn("  * Something unrelated.", block._changes)
+
+
 class TextWrapperTests(TestCase):
     def setUp(self):
         super().setUp()
