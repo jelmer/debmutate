@@ -1,5 +1,7 @@
 debmutate (0.84) UNRELEASED; urgency=medium
 
+  * _rules: Make rename_target handle make rules with multiple targets
+    on a single line. Closes: #945921
   * changelog: Add opt-in consolidate parameter to changeblock_add_line
     and changelog_add_entry so a repeated summary line appends its
     sub-items under the existing entry instead of duplicating it.
