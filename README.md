@@ -12,22 +12,20 @@ To modify one of the control files, use one of the context managers to edit the 
 For example, for debian/control:
 
 ```python
-
 from debmutate.control import ControlEditor
 
-with ControlEditor(path='debian/control') as control:
-    print(control.source['Maintainer'])
-    control.source['Maintainer'] = "Jelmer Vernooĳ <jelmer@debian.org>"
+with ControlEditor(path="debian/control") as control:
+    print(control.source["Maintainer"])
+    control.source["Maintainer"] = "Jelmer Vernooĳ <jelmer@debian.org>"
 ```
 
 Or for debian/changelog:
 
 ```python
-
 from debmutate.changelog import ChangelogEditor
 
-with ChangelogEditor(path='debian/changelog') as editor:
-   editor.add_entry(['Some entry'])
+with ChangelogEditor(path="debian/changelog") as editor:
+    editor.add_entry(["Some entry"])
 ```
 
 Once you leave the context manager, the changes will be written to disk if

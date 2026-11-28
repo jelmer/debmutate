@@ -35,5 +35,5 @@ class DebmutateVersion(TestCase):
         with open("debian/changelog") as f:
             cl = Changelog(f, max_blocks=1)
         # Match the X.Y(.Z) part of the version number
-        cl_version = re.match(r'^\d+(\.\d+)+', str(cl.version))[0]
+        cl_version = re.match(r"^\d+(\.\d+)+", str(cl.version))[0]
         self.assertEqual(cl_version, version_string)
