@@ -1,4 +1,4 @@
-debmutate (0.84) UNRELEASED; urgency=medium
+debmutate (0.84) unstable; urgency=medium
 
   * _rules: Make rename_target handle make rules with multiple targets
     on a single line. Closes: #945921
