@@ -1,3 +1,9 @@
+debmutate (0.85) UNRELEASED; urgency=medium
+
+  * Drop drop-mia-uploaders; it has moved to the debian-codemods package.
+
+ -- Jelmer Vernooĳ <jelmer@debian.org>  Tue, 09 Dec 2026 00:00:00 +0000
+
 debmutate (0.84) unstable; urgency=medium
 
   * _rules: Make rename_target handle make rules with multiple targets
