@@ -435,6 +435,9 @@ class Watch:
             return version
         if vm is None:
             return version
+        if vm == "auto":
+            # The rule uscan uses for "auto"
+            vm = r"s/\d\K[_.+-]?((?i)dev|pre|alpha|beta|rc)[.-]?/~$1/"
         try:
             return apply_sed_expr(vm, version)
         except pcre2.LibraryError as e:
