@@ -24,7 +24,6 @@ __all__ = [
     "upstream_fields_in_copyright",
 ]
 
-from typing import Dict, Optional, Union
 
 from debian._deb822_repro.parsing import Deb822FileElement
 from debian.copyright import (
@@ -43,7 +42,7 @@ class CopyrightEditor(Editor[Copyright, str]):
     """Update a machine-readable copyright file."""
 
     def __init__(
-        self, path: str = "debian/copyright", allow_reformatting: Optional[bool] = None
+        self, path: str = "debian/copyright", allow_reformatting: bool | None = None
     ) -> None:
         super().__init__(path, allow_reformatting=allow_reformatting)
 
@@ -66,23 +65,21 @@ class CopyrightEditor(Editor[Copyright, str]):
     def _deb822(self) -> Deb822FileElement:
         return self._parsed._Copyright__file  # type: ignore
 
-    def remove(self, paragraph: Union[FilesParagraph, LicenseParagraph]) -> None:
+    def remove(self, paragraph: FilesParagraph | LicenseParagraph) -> None:
         self._parsed._Copyright__paragraphs.remove(paragraph)  # type: ignore
         self._deb822.remove(paragraph._underlying_paragraph)
 
-    def append(self, paragraph: Union[FilesParagraph, LicenseParagraph]) -> None:
+    def append(self, paragraph: FilesParagraph | LicenseParagraph) -> None:
         self._parsed._Copyright__paragraphs.append(paragraph)  # type: ignore
         self._deb822.append(paragraph._underlying_paragraph)
 
-    def insert(
-        self, idx: int, paragraph: Union[FilesParagraph, LicenseParagraph]
-    ) -> None:
+    def insert(self, idx: int, paragraph: FilesParagraph | LicenseParagraph) -> None:
         self._parsed._Copyright__paragraphs.insert(  # type: ignore
             idx, paragraph
         )
         self._deb822.insert(idx + 1, paragraph._underlying_paragraph)
 
-    def pop(self, idx: int) -> Union[FilesParagraph, LicenseParagraph]:
+    def pop(self, idx: int) -> FilesParagraph | LicenseParagraph:
         p = self._parsed._Copyright__paragraphs[idx]  # type: ignore
         self.remove(p)
         return p
@@ -90,7 +87,7 @@ class CopyrightEditor(Editor[Copyright, str]):
 
 def upstream_fields_in_copyright(
     path: str = "debian/copyright",
-) -> Dict[str, RestrictedField]:
+) -> dict[str, RestrictedField]:
     """Extract upstream fields from a copyright file.
 
     Args:

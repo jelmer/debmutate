@@ -20,19 +20,12 @@
 import logging
 import re
 import sys
+from collections.abc import Callable, Iterable, Iterator
 from io import StringIO
 from typing import (
     TYPE_CHECKING,
     BinaryIO,
-    Callable,
-    Dict,
-    Iterable,
-    Iterator,
-    List,
-    Optional,
     TextIO,
-    Tuple,
-    Union,
     cast,
 )
 from urllib.parse import urljoin
@@ -69,7 +62,7 @@ SUBSTITUTIONS = {
 
 
 # Canonical deb822 field names for serialization, keyed by normalized name.
-_DEB822_CANONICAL_NAMES: Dict[str, str] = {
+_DEB822_CANONICAL_NAMES: dict[str, str] = {
     "source": "Source",
     "matchingpattern": "Matching-Pattern",
     "updatescript": "Update-Script",
@@ -131,8 +124,8 @@ class InvalidUVersionMangle(ValueError):
 class WatchFile:
     def __init__(
         self,
-        entries: Optional[List["Watch"]] = None,
-        options: Optional[List[str]] = None,
+        entries: list["Watch"] | None = None,
+        options: list[str] | None = None,
         version: int = DEFAULT_VERSION,
     ) -> None:
         self.version = version
@@ -143,7 +136,7 @@ class WatchFile:
             options = []
         self.options = options
 
-    def get_option(self, name: str) -> Optional[str]:
+    def get_option(self, name: str) -> str | None:
         for option in self.options:
             try:
                 key, value = option.split("=", 1)
@@ -154,7 +147,7 @@ class WatchFile:
                 return value
         raise KeyError(name)
 
-    def set_option(self, name: str, newvalue: Optional[str] = None) -> None:
+    def set_option(self, name: str, newvalue: str | None = None) -> None:
         if newvalue is None:
             nv = name
         else:
@@ -207,7 +200,7 @@ class WatchFile:
             self._dump_legacy(f)
 
     def _dump_legacy(self, f: TextIO) -> None:
-        def serialize_options(opts: List[str]) -> str:
+        def serialize_options(opts: list[str]) -> str:
             s = ",".join(opts)
             if " " in s or "\t" in s:
                 return 'opts="' + s + '"'
@@ -257,7 +250,7 @@ class WatchFile:
                 f.write(f"{_deb822_field_name(key)}: {value}\n")
 
 
-def parse_sed_expr(vm: str) -> Tuple[str, Tuple[str, str, Optional[str]]]:
+def parse_sed_expr(vm: str) -> tuple[str, tuple[str, str, str | None]]:
     if vm.startswith("s"):
         return ("s", parse_subst_expr(vm))
     if vm.startswith("tr"):
@@ -267,7 +260,7 @@ def parse_sed_expr(vm: str) -> Tuple[str, Tuple[str, str, Optional[str]]]:
     raise InvalidUVersionMangle(vm, "not a substitution or translation regex")
 
 
-def parse_subst_expr(vm: str) -> Tuple[str, str, Optional[str]]:
+def parse_subst_expr(vm: str) -> tuple[str, str, str | None]:
     if vm[0] != "s":
         raise InvalidUVersionMangle(vm, "not a substitution regex")
     parts = pcre2.split(r"(?<!\\)" + vm[1], vm)
@@ -275,7 +268,7 @@ def parse_subst_expr(vm: str) -> Tuple[str, str, Optional[str]]:
         raise InvalidUVersionMangle(vm)
     pattern = parts[1]
     replacement = parts[2]
-    flags: Optional[str]
+    flags: str | None
     try:
         flags = parts[3]
     except IndexError:
@@ -283,7 +276,7 @@ def parse_subst_expr(vm: str) -> Tuple[str, str, Optional[str]]:
     return (pattern, replacement, flags)
 
 
-def parse_transl_expr(vm: str) -> Tuple[str, str, Optional[str]]:
+def parse_transl_expr(vm: str) -> tuple[str, str, str | None]:
     if vm.startswith("tr"):
         s = vm[2:]
     elif vm.startswith("y"):
@@ -295,7 +288,7 @@ def parse_transl_expr(vm: str) -> Tuple[str, str, Optional[str]]:
         raise InvalidUVersionMangle(vm)
     pattern = parts[1]
     replacement = parts[2]
-    flags: Optional[str]
+    flags: str | None
     try:
         flags = parts[3]
     except IndexError:
@@ -327,7 +320,7 @@ def apply_url_mangle(expr: str, orig: str) -> str:
 class Release:
     """A discovered release."""
 
-    def __init__(self, version: str, url: str, pgpsigurl: Optional[str] = None) -> None:
+    def __init__(self, version: str, url: str, pgpsigurl: str | None = None) -> None:
         self.version = version
         self.url = url
         self.pgpsigurl = pgpsigurl
@@ -343,7 +336,7 @@ class Release:
 
 def html_search(
     body: bytes, matching_pattern: str, base_url: str
-) -> Iterator[Tuple[str, str]]:
+) -> Iterator[tuple[str, str]]:
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(body, "html.parser")
@@ -364,7 +357,7 @@ def html_search(
 
 def plain_search(
     body: bytes, matching_pattern: str, base_url: str
-) -> Iterator[Tuple[str, str]]:
+) -> Iterator[tuple[str, str]]:
     for m in pcre2.finditer(matching_pattern.encode(), body):
         yield (m.group(1).decode(), urljoin(base_url, m.group(0).decode()))
 
@@ -380,9 +373,9 @@ def search(
     resp: BinaryIO,
     *,
     matching_pattern: str,
-    package: Union[str, Callable[[], str]],
+    package: str | Callable[[], str],
     url: str,
-) -> Iterator[Tuple[str, str]]:
+) -> Iterator[tuple[str, str]]:
     """Search for versions in a response.
 
     Args:
@@ -394,7 +387,7 @@ def search(
     )
 
 
-def _subst(text: str, package: Union[str, Callable[[], str]]) -> str:
+def _subst(text: str, package: str | Callable[[], str]) -> str:
     substs = dict(SUBSTITUTIONS)
     if "@PACKAGE@" in text:
         if callable(package):
@@ -409,10 +402,10 @@ class Watch:
     def __init__(
         self,
         url: str,
-        matching_pattern: Optional[str] = None,
-        version: Optional[str] = None,
-        script: Optional[str] = None,
-        opts: Optional[List[str]] = None,
+        matching_pattern: str | None = None,
+        version: str | None = None,
+        script: str | None = None,
+        opts: list[str] | None = None,
     ) -> None:
         self.url = url
         self.matching_pattern = matching_pattern
@@ -443,7 +436,7 @@ class Watch:
         except pcre2.LibraryError as e:
             raise WatchSyntaxError(f"invalid uversionmangle {vm!r}: {e}") from e
 
-    def get_option(self, name: str) -> Optional[str]:
+    def get_option(self, name: str) -> str | None:
         for option in self.options:
             try:
                 key, value = option.split("=", 1)
@@ -461,7 +454,7 @@ class Watch:
             return False
         return True
 
-    def set_option(self, name: str, newvalue: Optional[str] = None) -> None:
+    def set_option(self, name: str, newvalue: str | None = None) -> None:
         if newvalue is None:
             nv = name
         else:
@@ -505,10 +498,10 @@ class Watch:
             and other.options == self.options
         )
 
-    def format_url(self, package: Union[str, Callable[[], str]]) -> str:
+    def format_url(self, package: str | Callable[[], str]) -> str:
         return _subst(self.url, package)
 
-    def discover(self, package: Union[str, Callable[[], str]]) -> Iterator[Release]:
+    def discover(self, package: str | Callable[[], str]) -> Iterator[Release]:
         from urllib.request import Request, urlopen
 
         url = self.format_url(package)
@@ -555,7 +548,7 @@ class UnknownTemplate(ValueError):
     """Unknown watch file template."""
 
 
-def _get_template_option(entry: Watch, name: str) -> Optional[str]:
+def _get_template_option(entry: Watch, name: str) -> str | None:
     """Get and remove a template-specific option from a Watch entry."""
     try:
         value = entry.get_option(name)
@@ -745,7 +738,7 @@ def _expand_template_bioconductor(entry: Watch) -> None:
     _set_default_option(entry, "repacksuffix", "+dfsg")
 
 
-_TEMPLATES: Dict[str, Callable[[Watch], None]] = {
+_TEMPLATES: dict[str, Callable[[Watch], None]] = {
     "github": _expand_template_github,
     "gitlab": _expand_template_gitlab,
     "pypi": _expand_template_pypi,
@@ -788,13 +781,13 @@ class WatchSyntaxError(Exception):
 def _deb822_para_to_options(
     para: "Deb822",
     skip_keys: "frozenset[str]",
-) -> List[str]:
+) -> list[str]:
     """Convert deb822 paragraph fields to a list of option strings.
 
     Fields in skip_keys are excluded. Field names are normalized
     (lowercased, hyphens removed) to match the legacy opts= format.
     """
-    options: List[str] = []
+    options: list[str] = []
     for key in para:
         normalized = _normalize_deb822_field_name(key)
         if normalized in skip_keys:
@@ -813,7 +806,7 @@ _DEB822_ENTRY_SKIP = frozenset(
 )
 
 
-def parse_watch_file_deb822(f: Iterable[str]) -> Optional[WatchFile]:
+def parse_watch_file_deb822(f: Iterable[str]) -> WatchFile | None:
     """Parse a version 5 (deb822-style) watch file.
 
     Args:
@@ -843,8 +836,8 @@ def parse_watch_file_deb822(f: Iterable[str]) -> Optional[WatchFile]:
     if header.get("Untrackable"):
         logging.warning("Untrackable project: %s", header["Untrackable"])
 
-    entries: List[Watch] = []
-    global_options: List[str] = []
+    entries: list[Watch] = []
+    global_options: list[str] = []
 
     if len(paragraphs) == 1 and ("Source" in header or "Template" in header):
         # Single-paragraph format: header is also the only source
@@ -891,7 +884,7 @@ def parse_watch_file_deb822(f: Iterable[str]) -> Optional[WatchFile]:
     return WatchFile(entries=entries, options=global_options, version=version)
 
 
-def parse_watch_file(f: Iterable[str]) -> Optional[WatchFile]:
+def parse_watch_file(f: Iterable[str]) -> WatchFile | None:
     """Parse a watch file.
 
     Automatically detects whether the file uses the legacy line-based format
@@ -914,15 +907,15 @@ def parse_watch_file(f: Iterable[str]) -> Optional[WatchFile]:
     return _parse_watch_file_legacy(iter(lines_list))
 
 
-def _parse_watch_file_legacy(f: Iterable[str]) -> Optional[WatchFile]:
+def _parse_watch_file_legacy(f: Iterable[str]) -> WatchFile | None:
     """Parse a legacy (version 1-4) watch file.
 
     Args:
       f: watch file to parse
     """
-    line: Optional[str]
-    lines: List[List[str]] = []
-    continued: List[str] = []
+    line: str | None
+    lines: list[list[str]] = []
+    continued: list[str] = []
     for line in f:
         if line.startswith("#"):
             continue
@@ -948,16 +941,16 @@ def _parse_watch_file_legacy(f: Iterable[str]) -> Optional[WatchFile]:
     if key.strip() != "version":
         raise MissingVersion()
     version = int(value.strip())
-    persistent_options: List[str] = []
-    entries: List[Watch] = []
-    chunked: List[str]
+    persistent_options: list[str] = []
+    entries: list[Watch] = []
+    chunked: list[str]
     for chunked in lines:
         if version > 3:
             chunked = [chunk.lstrip() for chunk in chunked]
         line = "".join(chunked).strip()
         if not line:
             continue
-        opts: Optional[List[str]]
+        opts: list[str] | None
         if line.startswith("opts="):
             if line[5] == '"':
                 optend = line.index('"', 6)
@@ -1004,7 +997,7 @@ class WatchEditor(Editor[WatchFile, str]):
         self,
         path: str = "debian/watch",
         *,
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
         allow_missing: bool = False,
     ) -> None:
         super().__init__(path, allow_reformatting=allow_reformatting)
@@ -1025,7 +1018,7 @@ class WatchEditor(Editor[WatchFile, str]):
             return WatchFile([])
         return wf
 
-    def _format(self, parsed: WatchFile) -> Optional[str]:
+    def _format(self, parsed: WatchFile) -> str | None:
         if parsed is None:
             return None
         nf = StringIO()
@@ -1040,7 +1033,7 @@ def uscan(wf: WatchFile, package: str) -> None:
             logging.info(f"  {d}")
 
 
-def main(argv: List[str]) -> None:
+def main(argv: list[str]) -> None:
     import argparse
 
     parser = argparse.ArgumentParser()

@@ -50,22 +50,14 @@ import re
 import subprocess
 import time
 import warnings
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import AbstractContextManager
 from itertools import takewhile
 from types import TracebackType
 from typing import (
     Any,
-    Callable,
-    ContextManager,
-    Dict,
-    Iterable,
-    Iterator,
-    List,
     Literal,
-    Optional,
     Protocol,
-    Tuple,
-    Type,
-    Union,
 )
 
 from debian.changelog import Version  # type: ignore[attr-defined]
@@ -81,7 +73,7 @@ from .deb822 import (
 from .reformatting import GeneratedFile
 
 # Type alias for changes dictionary
-ChangesDict = Dict[Tuple[str, str], List[Tuple[str, Optional[str], Optional[str]]]]
+ChangesDict = dict[tuple[str, str], list[tuple[str, str | None, str | None]]]
 
 
 class TreeLike(Protocol):
@@ -131,7 +123,7 @@ class TemplateExpandCommandMissing(Exception):
         super().__init__(f"Command for expanding template file missing: {command}")
 
 
-def parse_relation(t: str) -> List[PkgRelation]:
+def parse_relation(t: str) -> list[PkgRelation]:
     with warnings.catch_warnings():
         suppress_substvar_warnings()
         return PkgRelation.parse(t)
@@ -142,7 +134,7 @@ def parse_relation(t: str) -> List[PkgRelation]:
 #               2010, Stefano Rivera <stefanor@ubuntu.com>
 
 
-def _sort_packages_key(package: str) -> Tuple[int, str]:
+def _sort_packages_key(package: str) -> tuple[int, str]:
     # Sort dependencies starting with a "real" package name before ones
     # starting with a substvar
     return 0 if re.match("[a-z0-9]", package) else 1, package
@@ -152,7 +144,7 @@ def _wrap_field(
     control: Deb822Paragraph,
     entry: str,
     sort: bool,
-    formatter: Optional[Callable[..., Any]],
+    formatter: Callable[..., Any] | None,
 ) -> None:
     from debian._deb822_repro import LIST_COMMA_SEPARATED_INTERPRETATION
 
@@ -190,8 +182,8 @@ def pg_buildext_updatecontrol(path: str = ".") -> None:
 
 
 def guess_template_type(
-    template_path: str, debian_path: Optional[str] = None
-) -> Optional[str]:
+    template_path: str, debian_path: str | None = None
+) -> str | None:
     """Guess the type for a control template.
 
     Args:
@@ -246,12 +238,12 @@ def guess_template_type(
 
 
 def _cdbs_resolve_conflict(
-    para_key: Tuple[str, str],
+    para_key: tuple[str, str],
     field: str,
-    actual_old_value: Optional[str],
-    template_old_value: Optional[str],
-    actual_new_value: Optional[str],
-) -> Optional[str]:
+    actual_old_value: str | None,
+    template_old_value: str | None,
+    actual_new_value: str | None,
+) -> str | None:
     if (
         para_key[0] == "Source"
         and field == "Build-Depends"
@@ -313,12 +305,12 @@ def _update_control_template(
         # We can't handle these yet
         raise GeneratedFile(path, template_path)
     with Deb822Editor(template_path, accept_files_with_error_tokens=True) as updater:
-        resolve_conflict: Optional[
+        resolve_conflict: (
             Callable[
-                [Tuple[str, str], str, Optional[str], Optional[str], Optional[str]],
-                Optional[str],
+                [tuple[str, str], str, str | None, str | None, str | None], str | None
             ]
-        ]
+            | None
+        )
         if template_type == "cdbs":
             resolve_conflict = _cdbs_resolve_conflict
         else:
@@ -340,7 +332,7 @@ def _update_control_template(
 
 @contextlib.contextmanager
 def _preserve_field_order_preferences(
-    paragraphs: List[Deb822Paragraph],
+    paragraphs: list[Deb822Paragraph],
 ) -> Iterator[None]:
     description_is_not_last = set()
     for para in paragraphs:
@@ -362,8 +354,8 @@ def _preserve_field_order_preferences(
 
 def update_control(
     path: str = "debian/control",
-    source_package_cb: Optional[Callable[[Deb822Paragraph], None]] = None,
-    binary_package_cb: Optional[Callable[[Deb822Paragraph], None]] = None,
+    source_package_cb: Callable[[Deb822Paragraph], None] | None = None,
+    binary_package_cb: Callable[[Deb822Paragraph], None] | None = None,
 ) -> bool:
     def paragraph_cb(paragraph: Deb822Paragraph) -> None:
         if paragraph.get("Source"):
@@ -379,7 +371,7 @@ def update_control(
     return updater.changed
 
 
-def _find_template_path(path: str) -> Optional[str]:
+def _find_template_path(path: str) -> str | None:
     for template_path in [path + ".in", path + ".m4"]:
         if os.path.exists(template_path):
             return template_path
@@ -391,13 +383,13 @@ class ControlEditor:
     """Edit a control file."""
 
     changed: bool
-    changed_files: List[str]
-    _field_order_preserver: ContextManager[Any]
+    changed_files: list[str]
+    _field_order_preserver: AbstractContextManager[Any]
 
     def __init__(
         self,
         path: str = "debian/control",
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
         allow_missing: bool = False,
     ):
         self.path = path
@@ -411,16 +403,14 @@ class ControlEditor:
         return cls(path, allow_reformatting=True, allow_missing=True)
 
     @classmethod
-    def from_tree(
-        cls, tree: "TreeLike", subpath: Optional[str] = None
-    ) -> "ControlEditor":
+    def from_tree(cls, tree: "TreeLike", subpath: str | None = None) -> "ControlEditor":
         relpath = "debian/control"
         if subpath not in (None, ".", ""):
             relpath = os.path.join(subpath or "", relpath)
         return cls(tree.abspath(relpath))
 
     @property
-    def paragraphs(self) -> List[Deb822Paragraph]:
+    def paragraphs(self) -> list[Deb822Paragraph]:
         """List of all the paragraphs."""
         return self._primary.paragraphs
 
@@ -454,8 +444,8 @@ class ControlEditor:
         changes: ChangesDict = {}
 
         def by_key(
-            ps: Union[Deb822File, list[Deb822Paragraph]],
-        ) -> Dict[Tuple[str, str], Deb822Paragraph]:
+            ps: Deb822File | list[Deb822Paragraph],
+        ) -> dict[tuple[str, str], Deb822Paragraph]:
             ret = {}
             for p in ps:
                 if not p:
@@ -506,9 +496,9 @@ class ControlEditor:
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> Literal[False]:
         self._field_order_preserver.__exit__(exc_type, exc_val, exc_tb)
         try:
@@ -584,7 +574,7 @@ class ControlEditor:
                 archs = sorted(archs, key=lambda x: ("any" not in x, x))
                 paragraph["Architecture"] = " ".join(archs)
 
-    def add_binary(self, contents: Union[Dict[str, str], Deb822Paragraph]) -> None:
+    def add_binary(self, contents: dict[str, str] | Deb822Paragraph) -> None:
         if isinstance(contents, dict):
             para = Deb822Paragraph.from_dict(contents)
         else:
@@ -595,7 +585,7 @@ class ControlEditor:
         self._primary.paragraphs.remove(para)
 
 
-def parse_relations(text: str) -> List[Tuple[str, List[PkgRelation], str]]:
+def parse_relations(text: str) -> list[tuple[str, list[PkgRelation], str]]:
     """Parse a package relations string.
 
     (e.g. a Depends, Provides, Build-Depends, etc field)
@@ -606,7 +596,7 @@ def parse_relations(text: str) -> List[Tuple[str, List[PkgRelation], str]]:
       text: Text to parse
     Returns: list of tuples with (whitespace, relation, whitespace)
     """
-    ret: List[Tuple[str, List[PkgRelation], str]] = []
+    ret: list[tuple[str, list[PkgRelation], str]] = []
     for top_level in text.split(","):
         if top_level == "":
             if "," not in text:
@@ -632,7 +622,7 @@ def parse_relations(text: str) -> List[Tuple[str, List[PkgRelation], str]]:
     return ret
 
 
-def format_relations(relations: List[Tuple[str, List[PkgRelation], str]]) -> str:
+def format_relations(relations: list[tuple[str, list[PkgRelation], str]]) -> str:
     """Format a package relations string.
 
     This attempts to create formatting.
@@ -653,7 +643,7 @@ def format_relations(relations: List[Tuple[str, List[PkgRelation], str]]) -> str
     return "\n".join(lines)
 
 
-def get_relation(relationstr: str, package: str) -> Tuple[int, List[PkgRelation]]:
+def get_relation(relationstr: str, package: str) -> tuple[int, list[PkgRelation]]:
     """Retrieve the relation for a particular package.
 
     Args:
@@ -674,7 +664,7 @@ def get_relation(relationstr: str, package: str) -> Tuple[int, List[PkgRelation]
 
 def iter_relations(
     relationstr: str, package: str
-) -> Iterable[Tuple[int, List[PkgRelation]]]:
+) -> Iterable[tuple[int, list[PkgRelation]]]:
     """Iterate over the relations relevant for a particular package.
 
     Args:
@@ -688,8 +678,8 @@ def iter_relations(
 
 
 def _iter_relations(
-    relations: List[Tuple[str, List[PkgRelation], str]], package: str
-) -> Iterator[Tuple[int, List[PkgRelation]]]:
+    relations: list[tuple[str, list[PkgRelation], str]], package: str
+) -> Iterator[tuple[int, list[PkgRelation]]]:
     for i, (_head_whitespace, relation, _tail_whitespace) in enumerate(relations):
         if isinstance(relation, str):  # formatting
             continue
@@ -827,7 +817,7 @@ DEFAULT_SORTING_ORDER = WrapAndSortOrder
 
 
 def relations_are_sorted(
-    relations: Union[str, List[Tuple[str, List[PkgRelation], str]]],
+    relations: str | list[tuple[str, list[PkgRelation], str]],
     sorting_order: SortingOrder,
 ) -> bool:
     """Check whether a list of relations is sorted.
@@ -840,7 +830,7 @@ def relations_are_sorted(
     """
     if isinstance(relations, str):
         relations = parse_relations(relations)
-    last_name: Optional[str] = None
+    last_name: str | None = None
     for _head_whitespace, relation, _tail_whitespace in relations:
         if isinstance(relation, str):  # formatting
             continue
@@ -857,7 +847,7 @@ def relations_are_sorted(
 
 
 def ensure_minimum_version(
-    relationstr: str, package: str, minimum_version: Union[str, Version]
+    relationstr: str, package: str, minimum_version: str | Version
 ) -> str:
     """Update a relation string to ensure a particular version is required.
 
@@ -869,7 +859,7 @@ def ensure_minimum_version(
       updated relation string
     """
 
-    def is_obsolete(relation: List[PkgRelation]) -> bool:
+    def is_obsolete(relation: list[PkgRelation]) -> bool:
         for r in relation:
             if r.name != package:
                 continue
@@ -918,8 +908,8 @@ def ensure_minimum_version(
 def ensure_exact_version(
     relationstr: str,
     package: str,
-    version: Union[str, Version],
-    position: Optional[int] = None,
+    version: str | Version,
+    position: int | None = None,
 ) -> str:
     """Update a relation string to depend on a specific version.
 
@@ -965,8 +955,8 @@ def ensure_exact_version(
 
 def ensure_relation(
     relationstr: str,
-    new_relationstr: Union[str, List[PkgRelation]],
-    position: Optional[int] = None,
+    new_relationstr: str | list[PkgRelation],
+    position: int | None = None,
 ) -> str:
     """Ensure that a relation exists.
 
@@ -1002,8 +992,8 @@ def ensure_relation(
 
 
 def _find_add_position(
-    relations: List[Tuple[str, List[PkgRelation], str]],
-    relation: List[PkgRelation],
+    relations: list[tuple[str, list[PkgRelation], str]],
+    relation: list[PkgRelation],
 ) -> int:
     """Find position to add a relation in sort order.
 
@@ -1023,7 +1013,7 @@ def _find_add_position(
     else:
         # Try to detect which sorting order is being used
         # Try WrapAndSortOrder first (matches wrap-and-sort -av), then DefaultSortingOrder
-        sort_order_found: Optional[SortingOrder] = None
+        sort_order_found: SortingOrder | None = None
         for candidate_order in [WrapAndSortOrder(), DefaultSortingOrder()]:
             if relations_are_sorted(relations, candidate_order):
                 sort_order_found = candidate_order
@@ -1060,9 +1050,9 @@ def _find_add_position(
 
 
 def _add_relation(
-    relations: List[Tuple[str, List[PkgRelation], str]],
-    relation: List[PkgRelation],
-    position: Optional[int] = None,
+    relations: list[tuple[str, list[PkgRelation], str]],
+    relation: list[PkgRelation],
+    position: int | None = None,
 ) -> None:
     """Add a relation to a list of relations.
 
@@ -1074,7 +1064,7 @@ def _add_relation(
       Nothing
     """
     if len(relations) > 0 and not relations[-1][1]:
-        pointless_tail: Optional[Tuple[str, List[PkgRelation], str]]
+        pointless_tail: tuple[str, list[PkgRelation], str] | None
         pointless_tail = relations.pop(-1)
     else:
         pointless_tail = None
@@ -1085,14 +1075,14 @@ def _add_relation(
         head_whitespace = relations[0][0] or " "  # Best guess
         tail_whitespace = ""
     else:
-        hws: Dict[str, int] = collections.defaultdict(lambda: 0)
+        hws: dict[str, int] = collections.defaultdict(lambda: 0)
         for r in relations[1:]:
             hws[r[0]] += 1
         if len(hws) == 1:
             head_whitespace = list(hws.keys())[0]
         else:
             head_whitespace = relations[-1][0]  # Best guess
-        tws: Dict[str, int] = collections.defaultdict(lambda: 0)
+        tws: dict[str, int] = collections.defaultdict(lambda: 0)
         for r in relations[0:-1]:
             tws[r[2]] += 1
         if len(tws) == 1:
@@ -1124,8 +1114,8 @@ def _add_relation(
 
 def add_dependency(
     relationstr: str,
-    relation: Union[str, List[PkgRelation]],
-    position: Optional[int] = None,
+    relation: str | list[PkgRelation],
+    position: int | None = None,
 ) -> str:
     """Add a dependency to a depends line.
 
@@ -1170,9 +1160,9 @@ def ensure_some_version(relationstr: str, package: str) -> str:
 
 
 def filter_dependencies(
-    relations: List[Tuple[str, List[PkgRelation], str]],
-    keep: Callable[[List[PkgRelation]], bool],
-) -> List[Tuple[str, List[PkgRelation], str]]:
+    relations: list[tuple[str, list[PkgRelation], str]],
+    keep: Callable[[list[PkgRelation]], bool],
+) -> list[tuple[str, list[PkgRelation], str]]:
     """Filter out some dependencies.
 
     Args:
@@ -1208,7 +1198,7 @@ def drop_dependency(relationstr: str, package: str) -> str:
     """
     relations = parse_relations(relationstr)
 
-    def keep(relation: List[PkgRelation]) -> bool:
+    def keep(relation: list[PkgRelation]) -> bool:
         names = [r.name for r in relation]
         return set(names) != {package}
 
@@ -1219,7 +1209,7 @@ def drop_dependency(relationstr: str, package: str) -> str:
     return relationstr
 
 
-def delete_from_list(liststr: str, item_to_delete: Union[str, List[str]]) -> str:
+def delete_from_list(liststr: str, item_to_delete: str | list[str]) -> str:
     if not item_to_delete:
         raise ValueError(item_to_delete)
     if isinstance(item_to_delete, str):
@@ -1300,7 +1290,7 @@ def is_dep_implied(dep: PkgRelation, outer: PkgRelation) -> bool:
 
 
 def is_relation_implied(
-    inner: Union[str, List[PkgRelation]], outer: Union[str, List[PkgRelation]]
+    inner: str | list[PkgRelation], outer: str | list[PkgRelation]
 ) -> bool:
     """Check if one relation implies another.
 
@@ -1328,7 +1318,7 @@ def is_relation_implied(
     return False
 
 
-def parse_standards_version(v: str) -> Tuple[int, ...]:
+def parse_standards_version(v: str) -> tuple[int, ...]:
     """Parse a standards version.
 
     Args:
@@ -1353,7 +1343,7 @@ def suppress_substvar_warnings() -> None:
 class PkgRelationFieldEditor:
     """Convenience wrapper for editing pkg relation fields."""
 
-    _parsed: Optional[List[Tuple[str, List[PkgRelation], str]]]
+    _parsed: list[tuple[str, list[PkgRelation], str]] | None
 
     def __init__(self, paragraph: Deb822Paragraph, name: str) -> None:
         self.paragraph = paragraph
@@ -1378,7 +1368,7 @@ class PkgRelationFieldEditor:
         if self._parsed is None:
             return False
 
-        def keep(relation: List[PkgRelation]) -> bool:
+        def keep(relation: list[PkgRelation]) -> bool:
             names = [r.name for r in relation]
             return set(names) != {package}
 
@@ -1391,7 +1381,7 @@ class PkgRelationFieldEditor:
         return self._parsed is not None
 
     def add_relation(
-        self, relation: Union[str, List[PkgRelation]], position: Optional[int] = None
+        self, relation: str | list[PkgRelation], position: int | None = None
     ) -> None:
         """Add a relation.
 
@@ -1407,7 +1397,7 @@ class PkgRelationFieldEditor:
 
     def iter_relations(
         self, package: str
-    ) -> Optional[Iterator[Tuple[int, List[PkgRelation]]]]:
+    ) -> Iterator[tuple[int, list[PkgRelation]]] | None:
         """Iterate over all relations with a particular package.
 
         Args:
@@ -1419,7 +1409,7 @@ class PkgRelationFieldEditor:
             return None
         return _iter_relations(self._parsed, package)
 
-    def get_relation(self, package: str) -> Tuple[int, List[PkgRelation]]:
+    def get_relation(self, package: str) -> tuple[int, list[PkgRelation]]:
         """Retrieve the relation for a particular package.
 
         Args:
@@ -1458,9 +1448,9 @@ class PkgRelationFieldEditor:
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> Literal[False]:
         if exc_type is None:
             if self._parsed is None:
@@ -1473,6 +1463,6 @@ class PkgRelationFieldEditor:
         return False
 
 
-def format_description(summary: str, long_description: List[str]) -> str:
+def format_description(summary: str, long_description: list[str]) -> str:
     """Format a description based on summary and long description lines."""
     return summary + "\n" + "".join([f" {line}\n" for line in long_description])

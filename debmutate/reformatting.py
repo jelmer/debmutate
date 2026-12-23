@@ -26,23 +26,14 @@ __all__ = [
 
 import logging
 import os
-import sys
+from collections.abc import Iterator
 from types import TracebackType
 from typing import (
     Generic,
-    Iterator,
-    List,
     Literal,
-    Optional,
-    Type,
+    Self,
     TypeVar,
-    Union,
 )
-
-if sys.version_info < (3, 11):
-    from typing_extensions import Self
-else:
-    from typing import Self
 
 DEFAULT_ENCODING = "utf-8"
 
@@ -53,8 +44,8 @@ class GeneratedFile(Exception):
     def __init__(
         self,
         path: str,
-        template_path: Optional[str] = None,
-        template_type: Optional[str] = None,
+        template_path: str | None = None,
+        template_type: str | None = None,
     ) -> None:
         self.path = path
         self.template_path = template_path
@@ -67,8 +58,8 @@ class FormattingUnpreservable(Exception):
     def __init__(
         self,
         path: str,
-        original_contents: Union[str, bytes],
-        rewritten_contents: Union[str, bytes],
+        original_contents: str | bytes,
+        rewritten_contents: str | bytes,
     ) -> None:
         super().__init__(path)
         self.path = path
@@ -112,8 +103,8 @@ class FormattingUnpreservable(Exception):
 
 
 def check_preserve_formatting(
-    rewritten_text: Union[str, bytes],
-    text: Union[str, bytes],
+    rewritten_text: str | bytes,
+    text: str | bytes,
     path: str,
     allow_reformatting: bool = False,
 ) -> None:
@@ -163,9 +154,9 @@ def check_generated_file(path: str) -> None:
 
 def edit_formatted_file(
     path: str,
-    original_contents: Union[str, bytes],
-    rewritten_contents: Optional[Union[str, bytes]],
-    updated_contents: Union[str, bytes],
+    original_contents: str | bytes,
+    rewritten_contents: str | bytes | None,
+    updated_contents: str | bytes,
     allow_generated: bool = False,
     allow_reformatting: bool = False,
     encoding: str = DEFAULT_ENCODING,
@@ -260,15 +251,15 @@ P = TypeVar("P", str, bytes)
 class Editor(Generic[T, P]):
     """Context object for editing a file, preserving formatting."""
 
-    changed_files: List[str]
-    _rewritten_content: Optional[P]
+    changed_files: list[str]
+    _rewritten_content: P | None
 
     def __init__(
         self,
         path: str,
         mode: str = "",
         allow_generated: bool = False,
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
         encoding: str = DEFAULT_ENCODING,
     ) -> None:
         self.path = path
@@ -280,14 +271,14 @@ class Editor(Generic[T, P]):
         self.allow_reformatting = allow_reformatting
         self.encoding = encoding
 
-    def _nonexistent(self) -> Optional[T]:
+    def _nonexistent(self) -> T | None:
         raise
 
     def _parse(self, content: P) -> T:
         """Parse the specified bytestring and returned parsed object."""
         raise NotImplementedError(self._parse)
 
-    def _format(self, parsed: T) -> Optional[P]:
+    def _format(self, parsed: T) -> P | None:
         """Serialize the parsed object."""
         raise NotImplementedError(self._format)
 
@@ -309,7 +300,7 @@ class Editor(Generic[T, P]):
             self._rewritten_content = None
         return self
 
-    def _updated_content(self) -> Optional[P]:
+    def _updated_content(self) -> P | None:
         if self._parsed is not None:
             return self._format(self._parsed)
         else:
@@ -324,9 +315,9 @@ class Editor(Generic[T, P]):
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> Literal[False]:
         updated_content = self._updated_content()
 

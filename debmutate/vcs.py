@@ -27,13 +27,13 @@ __all__ = [
 ]
 
 import re
-from typing import Any, Dict, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple
 
 
 class VcsUrl(NamedTuple):
     url: str
-    branch: Optional[str]
-    path: Optional[str]
+    branch: str | None
+    path: str | None
 
     def __str__(self) -> str:
         return unsplit_vcs_url(self.url, self.branch, self.path)
@@ -47,8 +47,8 @@ def split_vcs_url(url: str) -> VcsUrl:
     Returns:
       tuple with (url, optional branch, optional path)
     """
-    subpath: Optional[str]
-    branch: Optional[str]
+    subpath: str | None
+    branch: str | None
     m = re.search(r" \[([^] ]+)\]", url)
     if m:
         url = url[: m.start()] + url[m.end() :]
@@ -64,7 +64,7 @@ def split_vcs_url(url: str) -> VcsUrl:
 
 
 def unsplit_vcs_url(
-    repo_url: str, branch: Optional[str] = None, subpath: Optional[str] = None
+    repo_url: str, branch: str | None = None, subpath: str | None = None
 ) -> str:
     """Unsplit a Debian VCS URL.
 
@@ -83,8 +83,8 @@ def unsplit_vcs_url(
 
 
 def get_vcs_info(
-    control: Dict[str, Any],
-) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    control: dict[str, Any],
+) -> tuple[str | None, str | None, str | None]:
     if "Vcs-Git" in control:
         repo_url, branch, subpath = split_vcs_url(control["Vcs-Git"])
         return ("Git", repo_url, subpath)
@@ -118,7 +118,7 @@ def mangle_version_for_git(version: str) -> str:
     return manipulated
 
 
-def source_package_vcs(control: Dict[str, Any]) -> Tuple[str, str]:
+def source_package_vcs(control: dict[str, Any]) -> tuple[str, str]:
     """Extract the Vcs URL from a source package.
 
     Args:

@@ -20,22 +20,13 @@
 
 import os
 import re
-from collections.abc import MutableMapping
+from collections.abc import Callable, ItemsView, Iterator, MutableMapping
 from datetime import datetime
 from itertools import chain
 from types import TracebackType
 from typing import (
     Any,
-    Callable,
-    Dict,
-    ItemsView,
-    Iterator,
-    List,
     Literal,
-    Optional,
-    Tuple,
-    Type,
-    Union,
 )
 
 from debian.changelog import Changelog
@@ -44,7 +35,7 @@ from tomlkit import dumps, load, loads
 from .reformatting import Editor
 
 # TOML value types
-TomlValue = Union[str, int, float, bool, datetime, List[Any], Dict[str, Any]]
+TomlValue = str | int | float | bool | datetime | list[Any] | dict[str, Any]
 
 DEFAULT_MAINTAINER = (
     "Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>"
@@ -64,11 +55,11 @@ def semver_pair(version: str) -> str:
     return f"{parsed.major}.{parsed.minor}"
 
 
-class TomlEditor(Editor[Dict[str, Any], str]):
-    def _parse(self, content: str) -> Dict[str, Any]:
+class TomlEditor(Editor[dict[str, Any], str]):
+    def _parse(self, content: str) -> dict[str, Any]:
         return loads(content)
 
-    def _format(self, parsed: Dict[str, Any]) -> Optional[str]:
+    def _format(self, parsed: dict[str, Any]) -> str | None:
         if not parsed:
             return None
         return dumps(parsed)
@@ -89,7 +80,7 @@ class TomlEditor(Editor[Dict[str, Any], str]):
         assert self._parsed is not None, "Editor must be opened before use"
         self._parsed[key] = value
 
-    def get(self, key: str, default: Optional[TomlValue] = None) -> Optional[TomlValue]:
+    def get(self, key: str, default: TomlValue | None = None) -> TomlValue | None:
         assert self._parsed is not None, "Editor must be opened before use"
         return self._parsed.get(key, default)
 
@@ -98,7 +89,7 @@ class DebcargoEditor(TomlEditor):
     def __init__(
         self,
         path: str = "debian/debcargo.toml",
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
         allow_missing: bool = False,
     ):
         super().__init__(path=path, allow_reformatting=allow_reformatting)
@@ -107,7 +98,7 @@ class DebcargoEditor(TomlEditor):
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.path!r}, allow_reformatting={self.allow_reformatting!r}, allow_missing={self.allow_missing!r})"
 
-    def _nonexistent(self) -> Dict[str, Any]:
+    def _nonexistent(self) -> dict[str, Any]:
         if self.allow_missing:
             return {}
         raise
@@ -125,10 +116,10 @@ class ShimParagraph(MutableMapping[str, Any]):
 class DebcargoSourceShimEditor(ShimParagraph):
     def __init__(
         self,
-        debcargo: Dict[str, Any],
-        crate_name: Optional[str] = None,
-        crate_version: Optional[str] = None,
-        cargo: Optional[Dict[str, Any]] = None,
+        debcargo: dict[str, Any],
+        crate_name: str | None = None,
+        crate_version: str | None = None,
+        cargo: dict[str, Any] | None = None,
     ) -> None:
         self._debcargo = debcargo
         if crate_name is None and cargo is not None:
@@ -268,14 +259,12 @@ class DebcargoSourceShimEditor(ShimParagraph):
 
     SOURCE_KEY_MAP: dict[
         str,
-        Tuple[
+        tuple[
             str,
-            Union[
-                str,
-                Callable[["DebcargoSourceShimEditor"], Optional[TomlValue]],
-                TomlValue,
-                None,
-            ],
+            str
+            | Callable[["DebcargoSourceShimEditor"], TomlValue | None]
+            | TomlValue
+            | None,
         ],
     ] = {
         "Standards-Version": ("policy", CURRENT_STANDARDS_VERSION),
@@ -285,14 +274,14 @@ class DebcargoSourceShimEditor(ShimParagraph):
         "Section": ("section", DEFAULT_SECTION),
         "Build-Depends": ("build_depends", _build_depends),
     }
-    KEY_MAP: dict[str, Tuple[str, Optional[TomlValue]]] = {
+    KEY_MAP: dict[str, tuple[str, TomlValue | None]] = {
         "Maintainer": ("maintainer", DEFAULT_MAINTAINER),
         "Uploaders": ("uploaders", None),
     }
 
 
 class DebcargoBinaryShimEditor(ShimParagraph):
-    def _provides(self) -> Optional[str]:
+    def _provides(self) -> str | None:
         import semver
 
         parsed = semver.VersionInfo.parse(self.crate_version)
@@ -345,10 +334,10 @@ class DebcargoBinaryShimEditor(ShimParagraph):
         self,
         crate_name: str,
         crate_version: str,
-        debcargo: Dict[str, Any],
+        debcargo: dict[str, Any],
         key: str,
         package_name: str,
-        features: Optional[List[str]],
+        features: list[str] | None,
     ) -> None:
         self.crate_name = crate_name
         self.crate_version = crate_version
@@ -438,8 +427,8 @@ class DebcargoControlShimEditor:
         debcargo_editor: DebcargoEditor,
         crate_name: str,
         crate_version: str,
-        cargo: Optional[Dict[str, Any]] = None,
-        features: Optional[List[str]] = None,
+        cargo: dict[str, Any] | None = None,
+        features: list[str] | None = None,
     ) -> None:
         self.debcargo_editor = debcargo_editor
         self.cargo = cargo
@@ -478,10 +467,10 @@ class DebcargoControlShimEditor:
     def from_debian_dir(
         cls,
         path: str,
-        crate_name: Optional[str] = None,
-        crate_version: Optional[str] = None,
-        features: Optional[List[str]] = None,
-        cargo: Optional[Dict[str, Any]] = None,
+        crate_name: str | None = None,
+        crate_version: str | None = None,
+        features: list[str] | None = None,
+        cargo: dict[str, Any] | None = None,
     ) -> "DebcargoControlShimEditor":
         editor = DebcargoEditor(os.path.join(path, "debcargo.toml"), allow_missing=True)
         cargo_path = os.path.join(path, "..", "Cargo.toml")
@@ -532,15 +521,15 @@ class DebcargoControlShimEditor:
 
     def __exit__(
         self,
-        exc_typ: Optional[Type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_typ: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> Literal[False]:
         self.debcargo_editor.__exit__(exc_typ, exc_val, exc_tb)
         return False
 
     @property
-    def binaries(self) -> List[DebcargoBinaryShimEditor]:
+    def binaries(self) -> list[DebcargoBinaryShimEditor]:
         assert self.debcargo_editor._parsed is not None, (
             "Editor must be opened before use"
         )
@@ -593,13 +582,13 @@ class DebcargoControlShimEditor:
     @property
     def paragraphs(
         self,
-    ) -> List[Union[DebcargoSourceShimEditor, DebcargoBinaryShimEditor]]:
+    ) -> list[DebcargoSourceShimEditor | DebcargoBinaryShimEditor]:
         return [self.source] + self.binaries
 
 
 def parse_debcargo_source_name(
     source_name: str, semver_suffix: bool = False
-) -> Tuple[str, Optional[str]]:
+) -> tuple[str, str | None]:
     """Parse a debcargo source name and return crate.
 
     Args:

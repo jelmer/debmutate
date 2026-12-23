@@ -19,7 +19,8 @@
 
 import os
 import re
-from typing import Callable, Iterator, List, Optional, Union
+from collections.abc import Callable, Iterator
+from typing import Union
 
 from .reformatting import Editor
 
@@ -42,16 +43,16 @@ def matches_wildcard(text: str, wildcard: str) -> bool:
 class Rule:
     """A make rule."""
 
-    target: Optional[bytes]
-    prereq_targets: List[bytes]
-    precomment: List[bytes]
+    target: bytes | None
+    prereq_targets: list[bytes]
+    precomment: list[bytes]
 
     def __init__(
         self,
-        target: Optional[bytes] = None,
-        commands: Optional[List[bytes]] = None,
-        prereq_targets: Optional[List[bytes]] = None,
-        precomment: Optional[List[bytes]] = None,
+        target: bytes | None = None,
+        commands: list[bytes] | None = None,
+        prereq_targets: list[bytes] | None = None,
+        precomment: list[bytes] | None = None,
     ):
         self.precomment = precomment or []
         self.target = target
@@ -69,7 +70,7 @@ class Rule:
 
     @classmethod
     def _from_first_line(
-        cls, firstline: bytes, precomment: Optional[List[bytes]] = None
+        cls, firstline: bytes, precomment: list[bytes] | None = None
     ) -> "Rule":
         self = cls(precomment=precomment)
         self.lines = [firstline]
@@ -83,7 +84,7 @@ class Rule:
         return f"<{type(self).__name__}({self.target!r})>"
 
     @property
-    def targets(self) -> List[bytes]:
+    def targets(self) -> list[bytes]:
         if self.target is None:
             raise AssertionError("no target set")
         return self.target.split(b" ")
@@ -108,7 +109,7 @@ class Rule:
         self.lines = [firstline] + self.lines[1:]
         return True
 
-    def commands(self) -> List[bytes]:
+    def commands(self) -> list[bytes]:
         return [line[1:] for line in self.lines if line.startswith(b"\t")]
 
     def append_line(self, line: bytes) -> None:
@@ -145,8 +146,8 @@ class Rule:
         self.precomment = []
         self.lines = []
 
-    def _finish(self) -> List[Union[bytes, "Rule"]]:
-        rest: List[Union[bytes, Rule]] = [self]
+    def _finish(self) -> list[Union[bytes, "Rule"]]:
+        rest: list[bytes | Rule] = [self]
         while self.lines and (not self.lines[-1] or self.lines[-1].startswith(b"#")):
             rest.insert(1, self.lines.pop(-1))
         return rest
@@ -176,9 +177,9 @@ def _is_rule(line: bytes) -> bool:
 
 
 class Makefile:
-    contents: List[Union[bytes, Rule]]
+    contents: list[bytes | Rule]
 
-    def __init__(self, contents: Optional[bytes] = None):
+    def __init__(self, contents: bytes | None = None):
         self.contents = list(contents or [])  # type: ignore
 
     @classmethod
@@ -237,7 +238,7 @@ class Makefile:
             elif _is_rule(line):
                 if rule:
                     mf.contents.extend(rule._finish())
-                precomment: List[bytes] = []
+                precomment: list[bytes] = []
                 while (
                     len(mf.contents) > 1
                     and isinstance(mf.contents[-1], bytes)
@@ -261,8 +262,8 @@ class Makefile:
 
         return mf
 
-    def dump_lines(self) -> List[bytes]:
-        lines: List[bytes] = []
+    def dump_lines(self) -> list[bytes]:
+        lines: list[bytes] = []
         contents = self.contents[:]
         while contents and contents[-1] == b"":
             del contents[-1]
@@ -282,9 +283,9 @@ class Makefile:
 
     def add_rule(
         self,
-        target: Union[bytes, List[bytes]],
-        components: Optional[List[bytes]] = None,
-        precomment: Optional[List[bytes]] = None,
+        target: bytes | list[bytes],
+        components: list[bytes] | None = None,
+        precomment: list[bytes] | None = None,
     ) -> Rule:
         if self.contents:
             if isinstance(self.contents[-1], Rule):
@@ -347,17 +348,12 @@ class RulesEditor(MakefileEditor):
 
     def legacy_update(
         self,
-        command_line_cb: Optional[
-            Union[
-                Callable[[bytes, Optional[bytes]], Union[bytes, List[bytes]]],
-                List[Callable[[bytes, Optional[bytes]], Union[bytes, List[bytes]]]],
-            ]
-        ] = None,
-        global_line_cb: Optional[
-            Callable[[bytes], Optional[Union[bytes, List[bytes]]]]
-        ] = None,
-        rule_cb: Optional[Callable[[Rule], None]] = None,
-        makefile_cb: Optional[Callable[[Makefile], None]] = None,
+        command_line_cb: Callable[[bytes, bytes | None], bytes | list[bytes]]
+        | list[Callable[[bytes, bytes | None], bytes | list[bytes]]]
+        | None = None,
+        global_line_cb: Callable[[bytes], bytes | list[bytes] | None] | None = None,
+        rule_cb: Callable[[Rule], None] | None = None,
+        makefile_cb: Callable[[Makefile], None] | None = None,
         drop_related_comments: bool = False,
     ) -> bool:
         """Update a debian/rules file.
@@ -369,7 +365,7 @@ class RulesEditor(MakefileEditor):
         Returns:
           boolean indicating whether any changes were made
         """
-        newcontents: List[Union[bytes, Rule]] = []
+        newcontents: list[bytes | Rule] = []
         for entry in self.makefile.contents:
             if isinstance(entry, Rule):
                 rule = entry
@@ -478,17 +474,12 @@ def discard_pointless_override(
 
 
 def update_rules(
-    command_line_cb: Optional[
-        Union[
-            Callable[[bytes, Optional[bytes]], Union[bytes, List[bytes]]],
-            List[Callable[[bytes, Optional[bytes]], Union[bytes, List[bytes]]]],
-        ]
-    ] = None,
-    global_line_cb: Optional[
-        Callable[[bytes], Optional[Union[bytes, List[bytes]]]]
-    ] = None,
-    rule_cb: Optional[Callable[[Rule], None]] = None,
-    makefile_cb: Optional[Callable[[Makefile], None]] = None,
+    command_line_cb: Callable[[bytes, bytes | None], bytes | list[bytes]]
+    | list[Callable[[bytes, bytes | None], bytes | list[bytes]]]
+    | None = None,
+    global_line_cb: Callable[[bytes], bytes | list[bytes] | None] | None = None,
+    rule_cb: Callable[[Rule], None] | None = None,
+    makefile_cb: Callable[[Makefile], None] | None = None,
     path: str = "debian/rules",
     drop_related_comments: bool = False,
 ) -> bool:
@@ -527,8 +518,8 @@ def dh_invoke_add_with(line: bytes, with_argument: bytes) -> bytes:
     )
 
 
-def dh_invoke_get_with(line: bytes) -> List[str]:
-    ret: List[str] = []
+def dh_invoke_get_with(line: bytes) -> list[str]:
+    ret: list[str] = []
     for m in re.finditer(b"[ \t]--with[ =]([^ \t]+)", line):
         ret.extend(m.group(1).decode("utf-8").split(","))
     return ret

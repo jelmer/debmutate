@@ -17,8 +17,6 @@
 
 """Tests for debmutate.debhelper."""
 
-from typing import Dict
-
 from debian.changelog import Version
 
 from debmutate.debhelper import (
@@ -71,7 +69,7 @@ class EnsureMinimumDebhelperVersionTests(TestCase):
         )
 
     def test_not_set(self):
-        d: Dict[str, str] = {}
+        d: dict[str, str] = {}
         self.assertTrue(ensure_minimum_debhelper_version(d, "10"))
         self.assertEqual(d, {"Build-Depends": "debhelper (>= 10)"})
 

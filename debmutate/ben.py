@@ -19,18 +19,19 @@
 """Ben file parsing."""
 
 import re
-from typing import Any, Dict, List, Pattern, TextIO, Tuple, Union
+from re import Pattern
+from typing import Any, TextIO
 
 SUPPORTED_KEYS = ["title", "notes", "is_affected", "is_good", "is_bad", "export"]
 
-BenItem = Union[
-    bool,
-    int,
-    str,
-    List[Union[bool, int, str]],
-    List[Tuple[str, Pattern[str]]],
-    Any,  # this should actually be recursive, but older versions of Python don't support that
-]
+BenItem = (
+    bool
+    | int
+    | str
+    | list[bool | int | str]
+    | list[tuple[str, Pattern[str]]]
+    | Any  # this should actually be recursive, but older versions of Python don't support that
+)
 
 
 def _parse_benitem(
@@ -65,9 +66,9 @@ def _parse_benitem(
 
 def parse_ben(
     f: TextIO,
-) -> Dict[
+) -> dict[
     str,
-    Union[bool, int, str, List[Union[bool, int, str]], List[Tuple[str, Pattern[str]]]],
+    bool | int | str | list[bool | int | str] | list[tuple[str, Pattern[str]]],
 ]:
     ret = {}
     assignment = {}

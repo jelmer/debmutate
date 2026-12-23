@@ -19,7 +19,8 @@
 
 import fnmatch
 import re
-from typing import Callable, Iterator, List, Optional, TextIO, Union
+from collections.abc import Callable, Iterator
+from typing import TextIO
 
 from .reformatting import Editor
 
@@ -31,7 +32,7 @@ from .reformatting import Editor
 VALID_TYPES = ["udeb", "source", "binary"]
 
 
-def _create_matcher(value: Optional[str]) -> Callable[[str], bool]:
+def _create_matcher(value: str | None) -> Callable[[str], bool]:
     if value:
         p = re.compile(fnmatch.translate(value))
         return lambda x: bool(p.match(x))
@@ -42,11 +43,11 @@ def _create_matcher(value: Optional[str]) -> Callable[[str], bool]:
 class LintianOverride:
     def __init__(
         self,
-        package: Optional[str] = None,
-        archlist: Optional[List[str]] = None,
-        type: Optional[str] = None,
-        tag: Optional[str] = None,
-        info: Optional[str] = None,
+        package: str | None = None,
+        archlist: list[str] | None = None,
+        type: str | None = None,
+        tag: str | None = None,
+        info: str | None = None,
     ) -> None:
         self.package = package
         self.archlist = archlist
@@ -63,11 +64,11 @@ class LintianOverride:
 
     def matches(
         self,
-        package: Optional[str] = None,
-        tag: Optional[str] = None,
-        info: Optional[str] = None,
-        arch: Optional[str] = None,
-        type: Optional[str] = None,
+        package: str | None = None,
+        tag: str | None = None,
+        info: str | None = None,
+        arch: str | None = None,
+        type: str | None = None,
     ) -> bool:
         if self.package is not None and package is not None and self.package != package:
             return False
@@ -93,10 +94,10 @@ class LintianOverride:
         )
 
 
-class LintianOverridesEditor(Editor[List[Union[str, LintianOverride]], str]):
-    def _parse(self, content: str) -> List[Union[str, LintianOverride]]:
+class LintianOverridesEditor(Editor[list[str | LintianOverride], str]):
+    def _parse(self, content: str) -> list[str | LintianOverride]:
         """Parse the specified bytestring and returned parsed object."""
-        ret: List[Union[str, LintianOverride]] = []
+        ret: list[str | LintianOverride] = []
         for line in content.splitlines(True):
             if line.startswith("#") or not line.strip():
                 ret.append(line)
@@ -105,18 +106,18 @@ class LintianOverridesEditor(Editor[List[Union[str, LintianOverride]], str]):
         return ret
 
     @property
-    def lines(self) -> List[Union[str, LintianOverride]]:
+    def lines(self) -> list[str | LintianOverride]:
         return self._parsed or []
 
     @property
-    def overrides(self) -> List[LintianOverride]:
+    def overrides(self) -> list[LintianOverride]:
         return [entry for entry in self.lines if isinstance(entry, LintianOverride)]
 
-    def _nonexistent(self) -> List[Union[str, LintianOverride]]:
+    def _nonexistent(self) -> list[str | LintianOverride]:
         return []
 
     def override_exists(
-        self, tag: str, info: Optional[str] = None, package: Optional[str] = None
+        self, tag: str, info: str | None = None, package: str | None = None
     ) -> bool:
         """Check if a particular override exists.
 
@@ -130,9 +131,7 @@ class LintianOverridesEditor(Editor[List[Union[str, LintianOverride]], str]):
                 return True
         return False
 
-    def _format(
-        self, parsed: Optional[List[Union[str, LintianOverride]]]
-    ) -> Optional[str]:
+    def _format(self, parsed: list[str | LintianOverride] | None) -> str | None:
         """Serialize the parsed object."""
         if self._parsed is None:
             return None
@@ -155,7 +154,7 @@ def parse_override(line: str) -> LintianOverride:
     Raises:
       ValueError: when encountering invalid syntax
     """
-    info: Optional[str]
+    info: str | None
     line = line.strip()
     archlist = None
     package = None
