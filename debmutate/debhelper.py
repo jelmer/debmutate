@@ -25,8 +25,9 @@ __all__ = [
 ]
 
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Optional, Union, cast
+from typing import cast
 
 from debian.changelog import Version  # type: ignore[attr-defined]
 from debian.deb822 import Deb822
@@ -41,7 +42,7 @@ from .reformatting import Editor
 
 
 def ensure_minimum_debhelper_version(
-    source: Union[Deb822, Dict[str, str]], minimum_version: Union[str, Version]
+    source: Deb822 | dict[str, str], minimum_version: str | Version
 ) -> bool:
     """Ensure that the package is at least using version x of debhelper.
 
@@ -104,8 +105,8 @@ def read_debhelper_compat_file(path: str) -> int:
 
 
 def get_debhelper_compat_level_from_control(
-    control: Union[Deb822, Dict[str, str]],
-) -> Optional[int]:
+    control: Deb822 | dict[str, str],
+) -> int | None:
     """Get the debhelper compat level from a Deb822 control file.
 
     Args:
@@ -132,7 +133,7 @@ def get_debhelper_compat_level_from_control(
         return int(str(relation.version[1]))
 
 
-def get_debhelper_compat_level(path: str = ".") -> Optional[int]:
+def get_debhelper_compat_level(path: str = ".") -> int | None:
     try:
         return read_debhelper_compat_file(os.path.join(path, "debian/compat"))
     except FileNotFoundError:
@@ -151,17 +152,17 @@ def get_debhelper_compat_level(path: str = ".") -> Optional[int]:
 class MaintscriptSupports:
     command: str
 
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         return ["supports", self.command]
 
 
 @dataclass
 class MaintscriptRemoveConffile:
     conffile: str
-    prior_version: Optional[Version] = None
-    package: Optional[str] = None
+    prior_version: Version | None = None
+    package: str | None = None
 
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         ret = ["rm_conffile", self.conffile]
         if self.prior_version:
             ret.append(str(self.prior_version))
@@ -174,10 +175,10 @@ class MaintscriptRemoveConffile:
 class MaintscriptMoveConffile:
     old_conffile: str
     new_conffile: str
-    prior_version: Optional[Version] = None
-    package: Optional[str] = None
+    prior_version: Version | None = None
+    package: str | None = None
 
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         ret = ["mv_conffile", self.old_conffile, self.new_conffile]
         if self.prior_version:
             ret.append(str(self.prior_version))
@@ -190,10 +191,10 @@ class MaintscriptMoveConffile:
 class MaintscriptSymlinkToDir:
     pathname: str
     old_target: str
-    prior_version: Optional[Version] = None
-    package: Optional[str] = None
+    prior_version: Version | None = None
+    package: str | None = None
 
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         ret = ["symlink_to_dir", self.pathname, self.old_target]
         if self.prior_version:
             ret.append(str(self.prior_version))
@@ -206,10 +207,10 @@ class MaintscriptSymlinkToDir:
 class MaintscriptDirToSymlink:
     pathname: str
     new_target: str
-    prior_version: Optional[Version] = None
-    package: Optional[str] = None
+    prior_version: Version | None = None
+    package: str | None = None
 
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         ret = ["dir_to_symlink", self.pathname, self.new_target]
         if self.prior_version:
             ret.append(str(self.prior_version))
@@ -219,16 +220,16 @@ class MaintscriptDirToSymlink:
 
 
 # Type alias for maintscript entries
-MaintscriptEntry = Union[
-    MaintscriptSupports,
-    MaintscriptRemoveConffile,
-    MaintscriptMoveConffile,
-    MaintscriptSymlinkToDir,
-    MaintscriptDirToSymlink,
-]
+MaintscriptEntry = (
+    MaintscriptSupports
+    | MaintscriptRemoveConffile
+    | MaintscriptMoveConffile
+    | MaintscriptSymlinkToDir
+    | MaintscriptDirToSymlink
+)
 
 
-def parse_maintscript_line(line: str) -> Union[str, MaintscriptEntry]:
+def parse_maintscript_line(line: str) -> str | MaintscriptEntry:
     args = line.split()
     constructors = {
         "supports": MaintscriptSupports,
@@ -243,24 +244,24 @@ def parse_maintscript_line(line: str) -> Union[str, MaintscriptEntry]:
         return line.strip()
 
 
-def serialize_maintscript_line(args: List[str]) -> str:
+def serialize_maintscript_line(args: list[str]) -> str:
     return " ".join(args)
 
 
-class MaintscriptEditor(Editor[List[Union[str, MaintscriptEntry]], str]):
+class MaintscriptEditor(Editor[list[str | MaintscriptEntry], str]):
     def __init__(
         self,
         path: str = "debian/maintscript",
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
     ):
         super().__init__(path=path, allow_reformatting=allow_reformatting)
 
-    def _nonexistent(self) -> List[Union[str, MaintscriptEntry]]:
+    def _nonexistent(self) -> list[str | MaintscriptEntry]:
         return []
 
-    def _parse(self, content: str) -> List[Union[str, MaintscriptEntry]]:
+    def _parse(self, content: str) -> list[str | MaintscriptEntry]:
         """Parse the specified bytestring and returned parsed object."""
-        ret: List[Union[str, MaintscriptEntry]] = []
+        ret: list[str | MaintscriptEntry] = []
         for line in content.splitlines(True):
             if line.startswith("#") or not line.strip():
                 ret.append(line.rstrip("\n"))
@@ -269,13 +270,13 @@ class MaintscriptEditor(Editor[List[Union[str, MaintscriptEntry]], str]):
         return ret
 
     @property
-    def lines(self) -> List[Union[str, MaintscriptEntry]]:
+    def lines(self) -> list[str | MaintscriptEntry]:
         if self._parsed is None:
             return []
         return self._parsed
 
     @property
-    def entries(self) -> List[MaintscriptEntry]:
+    def entries(self) -> list[MaintscriptEntry]:
         return [entry for entry in self.lines if not isinstance(entry, str)]
 
     def __delitem__(self, req: int) -> None:
@@ -301,9 +302,7 @@ class MaintscriptEditor(Editor[List[Union[str, MaintscriptEntry]], str]):
         else:
             self._parsed.extend([entry])
 
-    def _format(
-        self, parsed: Optional[List[Union[str, MaintscriptEntry]]]
-    ) -> Optional[str]:
+    def _format(self, parsed: list[str | MaintscriptEntry] | None) -> str | None:
         """Serialize the parsed object."""
         if self._parsed is None:
             return None
@@ -319,7 +318,7 @@ class MaintscriptEditor(Editor[List[Union[str, MaintscriptEntry]], str]):
 
 
 def get_sequences(
-    debian_path: str = "debian", control_editor: Optional[ControlEditor] = None
+    debian_path: str = "debian", control_editor: ControlEditor | None = None
 ) -> Iterator[str]:
     if control_editor is None:
         control_editor = ControlEditor(os.path.join(debian_path, "control"))

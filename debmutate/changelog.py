@@ -42,9 +42,9 @@ __all__ = [
 
 import re
 import textwrap
+from collections.abc import Iterator
 from datetime import datetime
 from email.utils import format_datetime, parseaddr
-from typing import Iterator, List, Optional, Tuple
 
 from debian.changelog import (  # type: ignore[attr-defined]
     ChangeBlock,
@@ -72,7 +72,7 @@ class ChangelogEditor(Editor[Changelog, str]):
     def __init__(
         self,
         path: str = "debian/changelog",
-        allow_reformatting: Optional[bool] = False,
+        allow_reformatting: bool | None = False,
         allow_missing: bool = False,
     ):
         super().__init__(path, allow_reformatting=allow_reformatting)
@@ -107,16 +107,16 @@ class ChangelogEditor(Editor[Changelog, str]):
 
     def new_block(
         self,
-        package: Optional[str] = None,
-        version: Optional[Version] = None,
-        distributions: Optional[str] = None,
-        urgency: Optional[str] = None,
-        urgency_comment: Optional[str] = None,
-        changes: Optional[List[str]] = None,
-        author: Optional[str] = None,
-        date: Optional[str] = None,
-        other_pairs: Optional[List[Tuple[str, str]]] = None,
-        encoding: Optional[str] = None,
+        package: str | None = None,
+        version: Version | None = None,
+        distributions: str | None = None,
+        urgency: str | None = None,
+        urgency_comment: str | None = None,
+        changes: list[str] | None = None,
+        author: str | None = None,
+        date: str | None = None,
+        other_pairs: list[tuple[str, str]] | None = None,
+        encoding: str | None = None,
     ) -> None:
         return self.changelog.new_block(
             package=package,
@@ -134,9 +134,9 @@ class ChangelogEditor(Editor[Changelog, str]):
     def auto_version(
         self,
         version: Version,
-        maintainer: Optional[Tuple[str, str]] = None,
-        timestamp: Optional[datetime] = None,
-        package: Optional[str] = None,
+        maintainer: tuple[str, str] | None = None,
+        timestamp: datetime | None = None,
+        package: str | None = None,
         urgency: str = "low",
     ) -> None:
         return changelog_auto_version(
@@ -150,9 +150,9 @@ class ChangelogEditor(Editor[Changelog, str]):
 
     def add_entry(
         self,
-        summary: List[str],
-        maintainer: Optional[Tuple[str, str]] = None,
-        timestamp: Optional[datetime] = None,
+        summary: list[str],
+        maintainer: tuple[str, str] | None = None,
+        timestamp: datetime | None = None,
         urgency: str = "low",
         *,
         consolidate: bool = False,
@@ -170,9 +170,9 @@ class ChangelogEditor(Editor[Changelog, str]):
 def changelog_auto_version(
     cl: Changelog,
     version: Version,
-    maintainer: Optional[Tuple[str, str]] = None,
-    timestamp: Optional[datetime] = None,
-    package: Optional[str] = None,
+    maintainer: tuple[str, str] | None = None,
+    timestamp: datetime | None = None,
+    package: str | None = None,
     urgency: str = "low",
 ) -> None:
     """Update current changelog entry to version or create a new one."""
@@ -203,8 +203,8 @@ def changelog_auto_version(
 
 
 def changes_sections(
-    changes: List[str],
-) -> Iterator[Tuple[Optional[str], List[int], List[List[Tuple[int, str]]]]]:
+    changes: list[str],
+) -> Iterator[tuple[str | None, list[int], list[list[tuple[int, str]]]]]:
     """Return the different sections from a set of changelog entries.
 
     Args:
@@ -213,12 +213,12 @@ def changes_sections(
       iterator over tuples with:
         (author, list of line numbers, list of list of (lineno, line) tuples
     """
-    section: Tuple[Optional[str], List[int], List[List[Tuple[int, str]]]] = (
+    section: tuple[str | None, list[int], list[list[tuple[int, str]]]] = (
         None,
         [],
         [],
     )
-    change: List[Tuple[int, str]] = []
+    change: list[tuple[int, str]] = []
     for i, line in enumerate(changes):
         if not line and i == 0:
             # Skip the first line
@@ -250,8 +250,8 @@ def changes_sections(
 
 
 def changes_by_author(
-    changes: List[str],
-) -> Iterator[Tuple[Optional[str], List[int], List[str]]]:
+    changes: list[str],
+) -> Iterator[tuple[str | None, list[int], list[str]]]:
     """Changes by author.
 
     Args:
@@ -278,7 +278,7 @@ class TextWrapper(textwrap.TextWrapper):
             break_on_hyphens=False,
         )
 
-    def _split(self, text: str) -> List[str]:
+    def _split(self, text: str) -> list[str]:
         chunks = [c for c in self.wordsep_simple_re.split(text) if c]
         ret = []
         i = 0
@@ -310,12 +310,12 @@ def _can_join(line1: str, line2: str) -> bool:
     return True
 
 
-def any_long_lines(lines: List[str], width: int = WIDTH) -> bool:
+def any_long_lines(lines: list[str], width: int = WIDTH) -> bool:
     """Check if any lines are longer than the specified width."""
     return any([len(line) > width for line in lines])
 
 
-def rewrap_change(change: List[str]) -> List[str]:
+def rewrap_change(change: list[str]) -> list[str]:
     """Rewrap lines from a list of changes.
 
     Args:
@@ -347,7 +347,7 @@ def rewrap_change(change: List[str]) -> List[str]:
 
 
 def rewrap_changes(changes: Iterator[str]) -> Iterator[str]:
-    change: List[str] = []
+    change: list[str] = []
     indent = None
     for line in changes:
         m = _initial_re.match(line)
@@ -390,9 +390,9 @@ def increment_version(version: Version) -> Version:
 
 def changelog_add_entry(
     cl: Changelog,
-    summary: List[str],
-    maintainer: Optional[Tuple[str, str]] = None,
-    timestamp: Optional[datetime] = None,
+    summary: list[str],
+    maintainer: tuple[str, str] | None = None,
+    timestamp: datetime | None = None,
     urgency: str = "low",
     *,
     consolidate: bool = False,
@@ -452,8 +452,8 @@ def changelog_add_entry(
 
 
 def _find_matching_toplevel_entry(
-    changes: List[str], summary_line: str
-) -> Optional[Tuple[int, int]]:
+    changes: list[str], summary_line: str
+) -> tuple[int, int] | None:
     """Locate an existing top-level ('* ') entry matching summary_line.
 
     Returns a (start, end) index pair spanning the entry (including its
@@ -484,7 +484,7 @@ def _find_matching_toplevel_entry(
 
 def changeblock_add_line(
     block: ChangeBlock,
-    lines: List[str],
+    lines: list[str],
     *,
     consolidate: bool = False,
 ) -> None:
@@ -526,7 +526,7 @@ def changeblock_add_line(
     block._changes.append("")
 
 
-def strip_changelog_message(changes: List[str]) -> List[str]:
+def strip_changelog_message(changes: list[str]) -> list[str]:
     """Strip a changelog message like debcommit does.
 
     Takes a list of changes from a changelog entry and applies a transformation
@@ -555,7 +555,7 @@ def strip_changelog_message(changes: List[str]) -> List[str]:
         return changes
 
 
-def new_changelog_entries(old_text: List[bytes], new_text: List[bytes]) -> List[str]:
+def new_changelog_entries(old_text: list[bytes], new_text: list[bytes]) -> list[str]:
     import difflib
 
     sequencematcher = difflib.SequenceMatcher
@@ -571,7 +571,7 @@ def new_changelog_entries(old_text: List[bytes], new_text: List[bytes]) -> List[
 
 
 def new_upstream_package_version(
-    upstream_version: str, distribution_name: str, epoch: Optional[str] = None
+    upstream_version: str, distribution_name: str, epoch: str | None = None
 ) -> Version:
     """Determine the package version for a new upstream.
 
@@ -610,14 +610,14 @@ def all_sha_prefixed(cb: ChangeBlock) -> bool:
     return sha_prefixed > 0
 
 
-def distribution_is_unreleased(distribution: Optional[str]) -> bool:
+def distribution_is_unreleased(distribution: str | None) -> bool:
     if distribution is None:
         return False
     return distribution == "UNRELEASED" or distribution.startswith("UNRELEASED-")
 
 
 def changeblock_ensure_first_line(
-    block: ChangeBlock, line: str, maintainer: Optional[Tuple[str, str]] = None
+    block: ChangeBlock, line: str, maintainer: tuple[str, str] | None = None
 ) -> None:
     """Ensure that the first line matches the specified line.
 
@@ -647,7 +647,7 @@ def changeblock_ensure_first_line(
 
 
 def take_uploadership(
-    block: ChangeBlock, maintainer: Optional[Tuple[str, str]] = None
+    block: ChangeBlock, maintainer: tuple[str, str] | None = None
 ) -> None:
     """Take uploaderhsip of a changelog entry, but attribute contributors.
 
@@ -676,10 +676,10 @@ def take_uploadership(
 
 def release(
     cl: Changelog,
-    distribution: Optional[str] = None,
-    timestamp: Optional[float] = None,
+    distribution: str | None = None,
+    timestamp: float | None = None,
     localtime: bool = True,
-    maintainer: Optional[Tuple[str, str]] = None,
+    maintainer: tuple[str, str] | None = None,
 ) -> None:
     """Create a release for a changelog file."""
     if distribution is None:
@@ -696,7 +696,7 @@ def release(
         )
 
 
-def find_last_distribution(changelog: Changelog) -> Optional[str]:
+def find_last_distribution(changelog: Changelog) -> str | None:
     """Find the last changelog that was used in a changelog.
 
     This will skip stanzas with the 'UNRELEASED' distribution.
@@ -712,12 +712,12 @@ def find_last_distribution(changelog: Changelog) -> Optional[str]:
     return None
 
 
-def find_extra_authors(changes: List[str]) -> List[str]:
+def find_extra_authors(changes: list[str]) -> list[str]:
     """Find additional authors from a changelog entry.
 
     :return: List of fullnames of additional authors, without e-mail address.
     """
-    authors: List[str] = []
+    authors: list[str] = []
     for new_author, _linenos, _lines in changes_by_author(changes):
         if new_author is None:
             continue
@@ -731,7 +731,7 @@ def find_extra_authors(changes: List[str]) -> List[str]:
     return authors
 
 
-def find_thanks(changes: List[str]) -> List[str]:
+def find_thanks(changes: list[str]) -> list[str]:
     """Find all people thanked in a changelog entry.
 
     :param changes: String with the contents of the changelog entry
@@ -743,7 +743,7 @@ def find_thanks(changes: List[str]) -> List[str]:
         "(?:\\s+<[^@>]+@[^@>]+>)?)",
         re.UNICODE,
     )
-    thanks: List[str] = []
+    thanks: list[str] = []
     for _new_author, _linenos, lines in changes_by_author(changes):
         for match in thanks_re.finditer("".join(lines)):
             if thanks is None:

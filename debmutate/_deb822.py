@@ -28,7 +28,7 @@ import builtins
 import collections
 import logging
 import re
-from typing import Any, List, Optional, Tuple
+from typing import Any, Optional
 
 
 class PkgRelation:
@@ -54,7 +54,7 @@ class PkgRelation:
     )
 
     @classmethod
-    def parse(cls, text: str) -> List["PkgRelation"]:
+    def parse(cls, text: str) -> list["PkgRelation"]:
         def parse_archs(raw):
             # type: (str) -> list[PkgRelation.ArchRestriction]
             # assumption: no space between '!' and architecture name
@@ -139,12 +139,12 @@ class PkgRelation:
 
     def __tuple__(
         self,
-    ) -> Tuple[
+    ) -> tuple[
         str,
-        Optional[Tuple[str, str]],
-        Optional[List[Any]],
-        Optional[str],
-        Optional[List[List[Any]]],
+        tuple[str, str] | None,
+        list[Any] | None,
+        str | None,
+        list[list[Any]] | None,
     ]:
         return (self.name, self.version, self.arch, self.archqual, self.restrictions)
 
@@ -194,10 +194,10 @@ class PkgRelation:
     def __init__(
         self,
         name: builtins.str,
-        version: Optional[Tuple[builtins.str, builtins.str]] = None,
-        arch: Optional[List[Any]] = None,
-        archqual: Optional[builtins.str] = None,
-        restrictions: Optional[List[List[Any]]] = None,
+        version: tuple[builtins.str, builtins.str] | None = None,
+        arch: list[Any] | None = None,
+        archqual: builtins.str | None = None,
+        restrictions: list[list[Any]] | None = None,
     ) -> None:
         self.name = name
         self.version = version

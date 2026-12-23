@@ -27,8 +27,9 @@ __all__ = [
     "Deb822Paragraph",
 ]
 
+from collections.abc import Callable
 from io import BytesIO
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 from debian._deb822_repro.parsing import Deb822FileElement as Deb822File
 from debian._deb822_repro.parsing import Deb822ParagraphElement as Deb822Paragraph
@@ -43,11 +44,11 @@ Deb822Paragraph._discard_comments_on_read = False  # type: ignore
 
 
 # Type aliases for deb822 data
-ParagraphKey = Union[int, str, Tuple[str, ...]]
-FieldValue = Optional[str]
+ParagraphKey = int | str | tuple[str, ...]
+FieldValue = str | None
 
 
-def dump_paragraphs(paragraphs: Union[Deb822File, List[Deb822]]) -> bytes:
+def dump_paragraphs(paragraphs: Deb822File | list[Deb822]) -> bytes:
     """Dump a set of deb822 paragraphs to a file.
 
     Args:
@@ -112,7 +113,7 @@ class Deb822Editor(Editor[Deb822File, bytes]):
         self,
         path: str,
         allow_generated: bool = False,
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
         allow_missing: bool = False,
         accept_files_with_error_tokens: bool = False,
     ) -> None:
@@ -127,8 +128,8 @@ class Deb822Editor(Editor[Deb822File, bytes]):
 
     def apply_changes(
         self,
-        changes: Dict[Any, List[Tuple[str, Any, Any]]],
-        resolve_conflict: Optional[Callable[..., Any]] = None,
+        changes: dict[Any, list[tuple[str, Any, Any]]],
+        resolve_conflict: Callable[..., Any] | None = None,
     ) -> None:
         """Apply a set of changes to this deb822 instance.
 
@@ -185,7 +186,7 @@ class Deb822Editor(Editor[Deb822File, bytes]):
         )
 
     @property
-    def paragraphs(self) -> List[Deb822Paragraph]:
+    def paragraphs(self) -> list[Deb822Paragraph]:
         return self._parsed  # type: ignore
 
     def _format(self, paragraphs: Deb822File) -> bytes:

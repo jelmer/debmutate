@@ -19,7 +19,6 @@
 
 import re
 from datetime import datetime
-from typing import Optional, Tuple, Union
 
 from debian.changelog import Version  # type: ignore[attr-defined]
 
@@ -38,8 +37,8 @@ DFSG_REGEX = re.compile(r"^(.*)([\+~])(dfsg|ds)([0-9]*)$")
 
 
 def git_snapshot_data_from_version(
-    version: Union[str, Version],
-) -> Tuple[Optional[str], Optional[str]]:
+    version: str | Version,
+) -> tuple[str | None, str | None]:
     """Extract git snapshot information from an upstream version string.
 
     Args:
@@ -70,7 +69,7 @@ def git_snapshot_data_from_version(
     return (git_id, date)
 
 
-def mangle_version_for_git(version: Union[Version, str]) -> str:
+def mangle_version_for_git(version: Version | str) -> str:
     version = str(version)
     # See https://dep-team.pages.debian.net/deps/dep14/
     manipulated = version.replace("~", "_").replace(":", "%").replace("..", ".#.")
@@ -89,7 +88,7 @@ def initial_debian_revision(distribution_name: str) -> str:
 
 
 def new_upstream_package_version(
-    upstream_version: str, debian_revision: str, epoch: Optional[int] = None
+    upstream_version: str, debian_revision: str, epoch: int | None = None
 ) -> Version:
     ret = Version(f"{upstream_version}-{debian_revision}")
     ret.epoch = str(epoch) if epoch is not None else None
@@ -97,7 +96,7 @@ def new_upstream_package_version(
 
 
 def new_package_version(
-    upstream_version: str, distribution_name: str, epoch: Optional[int] = None
+    upstream_version: str, distribution_name: str, epoch: int | None = None
 ) -> Version:
     """Determine the package version for a new upstream.
 
@@ -110,7 +109,7 @@ def new_package_version(
     return new_upstream_package_version(upstream_version, debian_revision, epoch=epoch)
 
 
-def get_snapshot_revision(upstream_version: str) -> Optional[Tuple[str, str]]:
+def get_snapshot_revision(upstream_version: str) -> tuple[str, str] | None:
     """Return the upstream revision specifier if specified in the upstream
     version.
 
@@ -147,10 +146,10 @@ def get_snapshot_revision(upstream_version: str) -> Optional[Tuple[str, str]]:
 def upstream_version_add_revision(
     version_string: str,
     sep: str = "+",
-    gitid: Optional[bytes] = None,
-    gitdate: Optional[datetime] = None,
-    bzr_revno: Optional[str] = None,
-    svn_revno: Optional[int] = None,
+    gitid: bytes | None = None,
+    gitdate: datetime | None = None,
+    bzr_revno: str | None = None,
+    svn_revno: int | None = None,
 ) -> str:
     """Update the revision in a upstream version string.
 
@@ -172,11 +171,11 @@ def upstream_version_add_revision(
             return f"{m.group(1)}{m.group(2)}bzr{bzr_revno}"
 
     if gitid:
-        decoded_gitid: Optional[str] = gitid[:7].decode("ascii")
+        decoded_gitid: str | None = gitid[:7].decode("ascii")
     else:
         decoded_gitid = None
     if gitdate:
-        gitdate_formatted: Optional[str] = gitdate.strftime("%Y%m%d")
+        gitdate_formatted: str | None = gitdate.strftime("%Y%m%d")
     else:
         gitdate_formatted = None
 
@@ -213,7 +212,7 @@ def upstream_version_add_revision(
         raise ValueError
 
 
-def debianize_upstream_version(version: str, package: Optional[str] = None) -> str:
+def debianize_upstream_version(version: str, package: str | None = None) -> str:
     """Make an upstream version string suitable for Debian.
 
     Args:
@@ -273,7 +272,7 @@ def strip_dfsg_suffix(version: str) -> str:
 
 
 def add_dfsg_suffix(
-    upstream_version: str, old_upstream_version: Optional[str] = None
+    upstream_version: str, old_upstream_version: str | None = None
 ) -> str:
     """Add a dfsg suffix to an version version string.
 

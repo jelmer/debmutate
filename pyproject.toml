@@ -21,12 +21,11 @@ authors = [{name = "Jelmer Vernooĳ", email = "jelmer@debian.org"}]
 description = "manipulation of Debian package control files"
 readme = "README.md"
 license = "GPL-2.0-or-later"
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "python_debian>=0.1.44",
     "python-tr",
     "merge3",
-    "typing_extensions; python_version < '3.11'",
 ]
 dynamic = ["version"]
 

@@ -19,7 +19,7 @@
 
 import os
 from collections import namedtuple
-from typing import Iterator, List, Optional
+from collections.abc import Iterator
 
 from .reformatting import Editor
 
@@ -29,7 +29,7 @@ DEFAULT_DEBIAN_PATCHES_DIR = "debian/patches"
 QuiltSeriesEntry = namedtuple("QuiltSeriesEntry", ["name", "quoted", "options"])
 
 
-def parse_quilt_series_line(line: bytes) -> Optional[QuiltSeriesEntry]:
+def parse_quilt_series_line(line: bytes) -> QuiltSeriesEntry | None:
     if line.startswith(b"#"):
         quoted = True
         line = line.split(b"#")[1].strip()
@@ -52,7 +52,7 @@ def read_quilt_series(f: Iterator[bytes]) -> Iterator[QuiltSeriesEntry]:
             yield ret
 
 
-def find_common_patch_suffix(names: List[str], default: str = ".patch") -> str:
+def find_common_patch_suffix(names: list[str], default: str = ".patch") -> str:
     """Find the common prefix to use for patches.
 
     Args:
@@ -76,7 +76,7 @@ def find_common_patch_suffix(names: List[str], default: str = ".patch") -> str:
     return max(suffix_count.items(), key=lambda v: v[1])[0]
 
 
-def write_quilt_series(entries: List[QuiltSeriesEntry]) -> Iterator[bytes]:
+def write_quilt_series(entries: list[QuiltSeriesEntry]) -> Iterator[bytes]:
     for entry in entries:
         args = []
         if entry.name is not None:
@@ -90,29 +90,29 @@ def write_quilt_series(entries: List[QuiltSeriesEntry]) -> Iterator[bytes]:
         yield line
 
 
-class QuiltSeriesEditor(Editor[List[QuiltSeriesEntry], bytes]):
+class QuiltSeriesEditor(Editor[list[QuiltSeriesEntry], bytes]):
     """Edit a debian/patches/series file."""
 
     def __init__(
         self,
         path: str = "debian/patches/series",
-        allow_reformatting: Optional[bool] = None,
+        allow_reformatting: bool | None = None,
     ) -> None:
         super().__init__(path, mode="b", allow_reformatting=allow_reformatting)
 
-    def _parse(self, content: bytes) -> List[QuiltSeriesEntry]:
+    def _parse(self, content: bytes) -> list[QuiltSeriesEntry]:
         return list(read_quilt_series(iter(content.splitlines(True))))
 
-    def _nonexistent(self) -> Optional[List[QuiltSeriesEntry]]:
+    def _nonexistent(self) -> list[QuiltSeriesEntry] | None:
         return None
 
-    def _format(self, parsed: Optional[List[QuiltSeriesEntry]]) -> Optional[bytes]:
+    def _format(self, parsed: list[QuiltSeriesEntry] | None) -> bytes | None:
         if parsed is None:
             return None
         # TODO(jelmer): Support formatting comments and options
         return b"".join(write_quilt_series(parsed))
 
-    def append(self, name: str, options: Optional[List[str]] = None) -> None:
+    def append(self, name: str, options: list[str] | None = None) -> None:
         if options is None:
             options = []
         if self._parsed is None:
