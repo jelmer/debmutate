@@ -24,6 +24,7 @@ import os
 import shutil
 import tempfile
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from unittest import TestCase
 
 from debian.changelog import Changelog, Version
@@ -131,6 +132,21 @@ lintian-brush (0.29) UNRELEASED; urgency=medium
 """,
                 f.read(),
             )
+
+    def test_auto_version_default_timestamp_has_timezone(self):
+        with ChangelogEditor() as updater:
+            updater.auto_version(Version("0.29"))
+            date = updater.changelog[0].date
+        self.assertIsNotNone(parsedate_to_datetime(date).tzinfo)
+
+    def test_add_entry_default_timestamp_has_timezone(self):
+        with ChangelogEditor() as updater:
+            updater.changelog[0].distributions = "unstable"
+            updater.add_entry(
+                ["A change."], maintainer=("Jelmer Vernooij", "jelmer@debian.org")
+            )
+            date = updater.changelog[0].date
+        self.assertIsNotNone(parsedate_to_datetime(date).tzinfo)
 
     def test_auto_version_update(self):
         with ChangelogEditor() as updater:
