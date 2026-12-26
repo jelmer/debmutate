@@ -185,7 +185,7 @@ def changelog_auto_version(
     if package is None:
         package = cl[0].package
     if timestamp is None:
-        timestamp = datetime.now()
+        timestamp = datetime.now().astimezone()
     if len(cl) > 0 and distribution_is_unreleased(cl[0].distributions):
         cl[0].version = version
         cl[0].date = format_datetime(timestamp)
@@ -410,7 +410,7 @@ def changelog_add_entry(
         specified
     """
     if timestamp is None:
-        timestamp = datetime.now()
+        timestamp = datetime.now().astimezone()
     if maintainer is None:
         maintainer_name, maintainer_email = get_maintainer()
     else:
