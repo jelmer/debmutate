@@ -137,6 +137,7 @@ lintian-brush (0.29) UNRELEASED; urgency=medium
         with ChangelogEditor() as updater:
             updater.auto_version(Version("0.29"))
             date = updater.changelog[0].date
+        assert date is not None
         self.assertIsNotNone(parsedate_to_datetime(date).tzinfo)
 
     def test_add_entry_default_timestamp_has_timezone(self):
@@ -146,6 +147,7 @@ lintian-brush (0.29) UNRELEASED; urgency=medium
                 ["A change."], maintainer=("Jelmer Vernooij", "jelmer@debian.org")
             )
             date = updater.changelog[0].date
+        assert date is not None
         self.assertIsNotNone(parsedate_to_datetime(date).tzinfo)
 
     def test_auto_version_update(self):
