@@ -1,8 +1,13 @@
-debmutate (0.85) UNRELEASED; urgency=medium
+debmutate (0.85) unstable; urgency=medium
 
   * Drop drop-mia-uploaders; it has moved to the debian-codemods package.
+  * watch: Support uversionmangle=auto.
+  * Drop support for Python < 3.11.
+  * Add support for Python 3.15.
+  * changelog: Use the local timezone for default timestamps, rather than
+    writing a -0000 offset.
 
- -- Jelmer Vernooĳ <jelmer@debian.org>  Tue, 09 Dec 2026 00:00:00 +0000
+ -- Jelmer Vernooĳ <jelmer@debian.org>  Mon, 28 Dec 2026 17:07:32 +0000
 
 debmutate (0.84) unstable; urgency=medium
 
